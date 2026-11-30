@@ -1,6 +1,5 @@
 use crate::surface::{SurfaceJobQueue, SurfaceJobs};
 use appstruct_ir::{Diagnostic, JobQueueIr, JobScheduleIr, JobsIr, SourceSpan};
-use std::str::FromStr;
 
 pub(crate) fn lower_jobs(
     jobs: &SurfaceJobs,
@@ -116,7 +115,7 @@ fn lower_schedule(
         ));
     }
     let interval_seconds = schedule_interval(&schedule.cron.value);
-    if interval_seconds.is_none() && calendar_schedule(&schedule.cron.value).is_none() {
+    if interval_seconds.is_none() && !is_valid_five_field_cron(&schedule.cron.value) {
         diagnostics.push(Diagnostic::error(
             "AS3057",
             "schedule must be `@every <number>[s|m|h]` or a valid five-field Cron expression",
@@ -148,12 +147,116 @@ fn schedule_interval(value: &str) -> Option<u64> {
         .filter(|seconds| (1..=86_400).contains(seconds))
 }
 
-fn calendar_schedule(value: &str) -> Option<cron::Schedule> {
-    let fields = value.split_whitespace().collect::<Vec<_>>();
-    if fields.len() != 5 {
+fn is_valid_five_field_cron(value: &str) -> bool {
+    let mut fields = value.split_whitespace();
+    let (Some(min), Some(hour), Some(dom), Some(month), Some(dow), None) = (
+        fields.next(),
+        fields.next(),
+        fields.next(),
+        fields.next(),
+        fields.next(),
+        fields.next(),
+    ) else {
+        return false;
+    };
+    valid_cron_field(min, 0, 59, false, parse_numeric)
+        && valid_cron_field(hour, 0, 23, false, parse_numeric)
+        && valid_cron_field(dom, 1, 31, true, parse_numeric)
+        && valid_cron_field(month, 1, 12, false, parse_month)
+        && valid_cron_field(dow, 0, 7, true, parse_weekday)
+}
+
+fn valid_cron_field(
+    field: &str,
+    min: u32,
+    max: u32,
+    allow_question: bool,
+    parse_atom: fn(&str) -> Option<u32>,
+) -> bool {
+    if field.is_empty() {
+        return false;
+    }
+    if allow_question && field == "?" {
+        return true;
+    }
+    field.split(',').all(|part| {
+        if part.is_empty() {
+            return false;
+        }
+        let (base, step) = match part.split_once('/') {
+            Some((b, s)) => {
+                let Ok(step) = s.parse::<u32>() else {
+                    return false;
+                };
+                if step == 0 || step > max {
+                    return false;
+                }
+                (b, Some(step))
+            }
+            None => (part, None),
+        };
+        if base == "*" {
+            return true;
+        }
+        if let Some((start_s, end_s)) = base.split_once('-') {
+            let (Some(start), Some(end)) = (parse_atom(start_s), parse_atom(end_s)) else {
+                return false;
+            };
+            return start >= min && end <= max && start <= end;
+        }
+        let Some(single) = parse_atom(base) else {
+            return false;
+        };
+        if single < min || single > max {
+            return false;
+        }
+        // `cron` crate allows `N/step` (meaning from N through max by step) as well as plain `N`.
+        step.is_none() || single <= max
+    })
+}
+
+fn parse_numeric(token: &str) -> Option<u32> {
+    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    cron::Schedule::from_str(&format!("0 {value} *")).ok()
+    token.parse::<u32>().ok()
+}
+
+fn parse_month(token: &str) -> Option<u32> {
+    if let Some(n) = parse_numeric(token) {
+        return Some(n);
+    }
+    match token.to_ascii_uppercase().as_str() {
+        "JAN" | "JANUARY" => Some(1),
+        "FEB" | "FEBRUARY" => Some(2),
+        "MAR" | "MARCH" => Some(3),
+        "APR" | "APRIL" => Some(4),
+        "MAY" => Some(5),
+        "JUN" | "JUNE" => Some(6),
+        "JUL" | "JULY" => Some(7),
+        "AUG" | "AUGUST" => Some(8),
+        "SEP" | "SEPTEMBER" => Some(9),
+        "OCT" | "OCTOBER" => Some(10),
+        "NOV" | "NOVEMBER" => Some(11),
+        "DEC" | "DECEMBER" => Some(12),
+        _ => None,
+    }
+}
+
+fn parse_weekday(token: &str) -> Option<u32> {
+    if let Some(n) = parse_numeric(token) {
+        return Some(n);
+    }
+    match token.to_ascii_uppercase().as_str() {
+        "SUN" | "SUNDAY" => Some(1),
+        "MON" | "MONDAY" => Some(2),
+        "TUE" | "TUESDAY" => Some(3),
+        "WED" | "WEDNESDAY" => Some(4),
+        "THU" | "THURSDAY" => Some(5),
+        "FRI" | "FRIDAY" => Some(6),
+        "SAT" | "SATURDAY" => Some(7),
+        _ => None,
+    }
 }
 
 fn lower_queue(queue: &SurfaceJobQueue, diagnostics: &mut Vec<Diagnostic>) -> JobQueueIr {
@@ -219,4 +322,44 @@ fn valid_name(value: &str) -> bool {
                 || character.is_ascii_digit()
                 || matches!(character, '_' | '-')
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_valid_five_field_cron;
+
+    #[test]
+    fn validates_five_field_cron_expressions() {
+        for valid in [
+            "* * * * *",
+            "*/15 * * * *",
+            "0 9 * * 1-5",
+            "0,30 8-18/2 1,15 JAN-DEC MON,WED,FRI",
+            "5 0 ? * SUN",
+            "59 23 31 12 7",
+            "0 0 1 1 0",
+        ] {
+            assert!(is_valid_five_field_cron(valid), "expected valid: {valid}");
+        }
+        for invalid in [
+            "",
+            "yearly",
+            "* * * *",
+            "* * * * * *",
+            "60 * * * *",
+            "* 24 * * *",
+            "* * 0 * *",
+            "* * 32 * *",
+            "* * * 13 *",
+            "* * * * 8",
+            "*/0 * * * *",
+            "5-2 * * * *",
+            "? * * * *",
+        ] {
+            assert!(
+                !is_valid_five_field_cron(invalid),
+                "expected invalid: {invalid}"
+            );
+        }
+    }
 }

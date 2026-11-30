@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use appstruct_codegen::{Artifact, plan};
 use appstruct_compiler::compile_project;
@@ -32,7 +32,7 @@ fn mail_contract_generates_a_compilable_backend() {
     assert!(user_api.contains("user::select_by_id"));
     let manifest = artifact_text(&artifacts, "backend/Cargo.toml");
     assert!(
-        manifest.contains("minijinja = { version = \"=3.0.0\", features = [\"fuel\", \"serde\"] }")
+        manifest.contains("minijinja = { version = \"=3.1.0\", features = [\"fuel\", \"serde\"] }")
     );
     assert!(!manifest.contains("reqwest"));
     let admin = artifact_text(&artifacts, "backend/src/auth/admin_storage.rs");

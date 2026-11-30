@@ -80,7 +80,7 @@ jobs:
 
           echo "full=false" >> "$GITHUB_OUTPUT"
 
-          if [ "$FILES" = "ALL" ] || has_match '^(crates/|Cargo\.(toml|lock)|rust-toolchain\.toml|deny\.toml|scripts/|\.github/workflows/(ci|quality)\.yml|\.github/actions/)'; then
+          if [ "$FILES" = "ALL" ] || has_match '^(crates/|examples/|tests/|starters/|Cargo\.(toml|lock)|rust-toolchain\.toml|deny\.toml|scripts/|\.github/workflows/(ci|quality)\.yml|\.github/actions/)'; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
           else
             echo "rust=false" >> "$GITHUB_OUTPUT"

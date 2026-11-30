@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use appstruct_codegen::plan;
 use appstruct_compiler::compile_project;

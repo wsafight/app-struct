@@ -74,7 +74,7 @@ fn rejects_official_provenance_invalid_digests_and_byte_length() {
     use sha2::{Digest, Sha256};
 
     let mut ir: appstruct_ir::AppIr =
-        serde_json::from_str(include_str!("../../../tests/golden/m0-app-ir.json")).unwrap();
+        serde_json::from_str(include_str!("../../../../tests/golden/m0-app-ir.json")).unwrap();
     ir.modules[0].origin = appstruct_ir::ModuleOrigin::Official;
     ir.modules[0].manifest_path = Some("modules/example/module.toml".to_owned());
     assert!(

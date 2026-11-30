@@ -5,10 +5,7 @@
 
 [advisories]
 version = 2
-ignore = [
-  # `chrono` is pulled transitively by `cron` (unmaintained advisory, no security vulnerability).
-  "RUSTSEC-2026-0543",
-]
+ignore = []
 yanked = "deny"
 
 [licenses]
@@ -36,27 +33,17 @@ allow = [
 
 [bans]
 # Deny new duplicates; the unavoidable ones below are skipped explicitly.
-# `cron` pulls the entire phf@0.11 / rand@0.8 / syn@2 / winnow@0.7 subtree; most
-# of it disappears if `cron` is replaced with a lighter parser.
 multiple-versions = "deny"
 wildcards = "deny"
 highlight = "all"
 skip = [
-  { name = "phf", version = "0.11" },
-  { name = "phf_generator", version = "0.11" },
-  { name = "phf_macros", version = "0.11" },
-  { name = "phf_shared", version = "0.11" },
   { name = "phf", version = "0.13" },
   { name = "phf_shared", version = "0.13" },
-  { name = "rand", version = "0.8" },
-  { name = "rand_core", version = "0.6" },
   { name = "syn", version = "2" },
-  { name = "winnow", version = "0.7" },
   { name = "const-oid", version = "0.9" },
   # Target-gated duplicates seen on non-Linux builds.
   { name = "base64", version = "0.22" },
   { name = "wasi", version = "0.11" },
-  { name = "windows-sys", version = "0.60" },
 ]
 
 [sources]

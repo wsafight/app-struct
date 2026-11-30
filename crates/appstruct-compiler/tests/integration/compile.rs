@@ -18,7 +18,7 @@ fn compiles_fixture_to_canonical_golden() {
         )
         .unwrap();
     }
-    let expected = include_str!("../../../tests/golden/m0-app-ir.json");
+    let expected = include_str!("../../../../tests/golden/m0-app-ir.json");
     assert_eq!(actual, expected);
 }
 

@@ -1,0 +1,9 @@
+mod access_preview;
+mod capabilities;
+mod cli;
+mod diagnostics_cli;
+mod json_success_cli;
+mod migration_lint;
+mod preset_cli;
+mod public_demo;
+mod saas_template;

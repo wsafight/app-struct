@@ -1,9 +1,7 @@
+use crate::support;
 use appstruct_codegen::plan;
 use appstruct_compiler::compile_project;
 use std::fs;
-#[path = "support/mod.rs"]
-#[allow(dead_code)]
-mod support;
 
 #[test]
 fn soft_delete_resources_publish_trash_and_restore_contracts() {

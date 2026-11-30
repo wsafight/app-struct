@@ -33,7 +33,67 @@ use std::collections::BTreeSet;
 mod fields;
 use self::fields::{build_fields, revision_field, tenant_field, validate_field_semantics};
 
-#[allow(clippy::too_many_lines)]
+struct LoweredFeatures {
+    auth: AuthIr,
+    billing: appstruct_ir::BillingIr,
+    tenant: appstruct_ir::TenantIr,
+    server: appstruct_ir::ServerIr,
+    audit: appstruct_ir::AuditIr,
+    mail: appstruct_ir::MailIr,
+    jobs: appstruct_ir::JobsIr,
+    webhooks: appstruct_ir::WebhooksIr,
+    realtime: appstruct_ir::RealtimeIr,
+    file: appstruct_ir::FileIr,
+    report: appstruct_ir::ReportIr,
+}
+
+fn lower_features(
+    root: &SurfaceRoot,
+    surface_entities: &[SurfaceEntity],
+    warnings: &mut Vec<Diagnostic>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> LoweredFeatures {
+    let span = &root.app_name.span;
+    let auth = lower_auth(&root.auth, surface_entities, span, diagnostics);
+    let billing = lower_billing(
+        &root.billing,
+        auth.enabled,
+        root.tenant.enabled,
+        span,
+        diagnostics,
+    );
+    let tenant = lower_tenant(root, surface_entities, &auth, diagnostics);
+    let server = lower_server(root, warnings);
+    let audit = lower_audit(&root.audit, &root.auth, surface_entities, span, diagnostics);
+    let mail = lower_mail(&root.mail, span, diagnostics);
+    let jobs = lower_jobs(&root.jobs, span, diagnostics);
+    let webhooks = lower_webhooks(&root.webhooks, span, diagnostics);
+    let realtime = lower_realtime(&root.realtime, &auth, span, diagnostics);
+    let file = lower_file(&root.file, span, diagnostics);
+    let report = lower_report(
+        &root.report,
+        &auth,
+        &jobs,
+        &file,
+        &billing,
+        span,
+        diagnostics,
+    );
+    LoweredFeatures {
+        auth,
+        billing,
+        tenant,
+        server,
+        audit,
+        mail,
+        jobs,
+        webhooks,
+        realtime,
+        file,
+        report,
+    }
+}
+
 pub(crate) fn build_ir(
     root: SurfaceRoot,
     definitions: SurfaceDomain,
@@ -52,42 +112,7 @@ pub(crate) fn build_ir(
     if !diagnostics.is_empty() {
         return Err(diagnostics);
     }
-    let auth = lower_auth(
-        &root.auth,
-        &surface_entities,
-        &root.app_name.span,
-        &mut diagnostics,
-    );
-    let billing = lower_billing(
-        &root.billing,
-        auth.enabled,
-        root.tenant.enabled,
-        &root.app_name.span,
-        &mut diagnostics,
-    );
-    let tenant = lower_tenant(&root, &surface_entities, &auth, &mut diagnostics);
-    let server = lower_server(&root, warnings);
-    let audit = lower_audit(
-        &root.audit,
-        &root.auth,
-        &surface_entities,
-        &root.app_name.span,
-        &mut diagnostics,
-    );
-    let mail = lower_mail(&root.mail, &root.app_name.span, &mut diagnostics);
-    let jobs = lower_jobs(&root.jobs, &root.app_name.span, &mut diagnostics);
-    let webhooks = lower_webhooks(&root.webhooks, &root.app_name.span, &mut diagnostics);
-    let realtime = lower_realtime(&root.realtime, &auth, &root.app_name.span, &mut diagnostics);
-    let file = lower_file(&root.file, &root.app_name.span, &mut diagnostics);
-    let report = lower_report(
-        &root.report,
-        &auth,
-        &jobs,
-        &file,
-        &billing,
-        &root.app_name.span,
-        &mut diagnostics,
-    );
+    let features = lower_features(&root, &surface_entities, warnings, &mut diagnostics);
     let known_entities = surface_entities
         .iter()
         .map(|entity| entity.name.value.clone())
@@ -100,84 +125,30 @@ pub(crate) fn build_ir(
         surface_entities,
         &known_entities,
         &known_values,
-        &auth,
+        &features.auth,
         root.tenant.sortable_indexes,
         &mut diagnostics,
     );
-    if let Err(errors) = appstruct_ir::validate_form_rules(&entities) {
-        diagnostics.extend(errors.errors().iter().map(|error| {
-            Diagnostic::error(
-                "AS2045",
-                format!("{}: {}", error.path, error.message),
-                root.app_name.span.clone(),
-            )
-        }));
-    }
-    if (!file.enabled || !auth.enabled)
-        && entities.iter().any(|entity| {
-            entity.fields.iter().any(|field| {
-                matches!(
-                    field.ui_semantic,
-                    Some(
-                        appstruct_ir::FieldSemanticIr::File | appstruct_ir::FieldSemanticIr::Files
-                    )
-                )
-            })
-        })
-    {
-        diagnostics.push(Diagnostic::error(
-            "AS2020",
-            "the file UI semantic requires both `modules.auth` and `modules.file` to be enabled",
-            root.app_name.span.clone(),
-        ));
-    }
     let activity = lower_activity(
         &root.activity,
-        &auth,
-        &audit,
-        &file,
+        &features.auth,
+        &features.audit,
+        &features.file,
         &entities,
         &root.app_name.span,
         &mut diagnostics,
     );
-    if let Err(errors) = appstruct_ir::validate_aggregates(&entities) {
-        diagnostics.extend(errors.errors().iter().map(|error| {
-            Diagnostic::error(
-                "AS2043",
-                format!("{}: {}", error.path, error.message),
-                root.app_name.span.clone(),
-            )
-        }));
-    }
-    if let Err(errors) = appstruct_ir::validate_charts(&entities) {
-        diagnostics.extend(errors.errors().iter().map(|error| {
-            Diagnostic::error(
-                "AS2044",
-                format!("{}: {}", error.path, error.message),
-                root.app_name.span.clone(),
-            )
-        }));
-    }
+    validate_entity_graph(
+        &entities,
+        &features,
+        &pages,
+        &root.app_name.span,
+        &mut diagnostics,
+    );
     let resource_paths = entities
         .iter()
         .map(|entity| entity.table_name.clone())
         .collect::<BTreeSet<_>>();
-    for entity in &entities {
-        let path = entity.table_name.as_str();
-        let conflicts = auth.enabled && matches!(path, "account" | "notifications")
-            || tenant.enabled && matches!(path, "team" | "credits")
-            || report.enabled && path == "results"
-            || auth.enabled && file.enabled && path == "files"
-            || tenant.enabled && path == "onboarding"
-            || path == "workspace" && pages.iter().any(|page| page.path.value == "/");
-        if conflicts {
-            diagnostics.push(Diagnostic::error(
-                "AS3012",
-                format!("resource path `{path}` conflicts with a generated route"),
-                root.app_name.span.clone(),
-            ));
-        }
-    }
     let extensions = lower_extensions(
         value_objects,
         commands,
@@ -186,8 +157,8 @@ pub(crate) fn build_ir(
         &ExtensionContext {
             known_entities: &known_entities,
             resource_paths: &resource_paths,
-            auth: &auth,
-            billing: &billing,
+            auth: &features.auth,
+            billing: &features.billing,
         },
         &mut diagnostics,
     );
@@ -195,29 +166,49 @@ pub(crate) fn build_ir(
     if !diagnostics.is_empty() {
         return Err(diagnostics);
     }
-    let modules = resolve_modules_for_app(
-        &auth,
-        &tenant,
-        &audit,
-        &mail,
-        &jobs,
-        &webhooks,
-        &realtime,
-        &file,
-        &report,
-        &activity,
+    let modules = resolve_app_modules(&features, &activity, local_modules, &root.app_name.span)?;
+    canonicalize_entities(&mut entities, &mut relations);
+    Ok(assemble_app_ir(
+        root, features, activity, entities, seeds, relations, extensions, dashboard, modules,
+    ))
+}
+
+fn resolve_app_modules(
+    features: &LoweredFeatures,
+    activity: &appstruct_ir::ActivityIr,
+    local_modules: Vec<LoadedModule>,
+    span: &appstruct_ir::SourceSpan,
+) -> Result<Vec<appstruct_ir::ResolvedModule>, Vec<Diagnostic>> {
+    resolve_modules_for_app(
+        &features.auth,
+        &features.tenant,
+        &features.audit,
+        &features.mail,
+        &features.jobs,
+        &features.webhooks,
+        &features.realtime,
+        &features.file,
+        &features.report,
+        activity,
         local_modules,
     )
-    .map_err(|error| {
-        vec![Diagnostic::error(
-            "AS3062",
-            error.to_string(),
-            root.app_name.span.clone(),
-        )]
-    })?;
-    canonicalize_entities(&mut entities, &mut relations);
+    .map_err(|error| vec![Diagnostic::error("AS3062", error.to_string(), span.clone())])
+}
+
+#[allow(clippy::too_many_arguments)]
+fn assemble_app_ir(
+    root: SurfaceRoot,
+    features: LoweredFeatures,
+    activity: appstruct_ir::ActivityIr,
+    entities: Vec<EntityIr>,
+    seeds: Vec<appstruct_ir::SeedIr>,
+    relations: Vec<RelationIr>,
+    extensions: crate::extension::LoweredExtensions,
+    dashboard: Option<appstruct_ir::DashboardIr>,
+    modules: Vec<appstruct_ir::ResolvedModule>,
+) -> AppIr {
     let database = lower_database(&root);
-    Ok(AppIr {
+    AppIr {
         ir_version: IR_VERSION,
         app: AppMeta {
             name: root.app_name.value,
@@ -228,17 +219,17 @@ pub(crate) fn build_ir(
             version: u32::try_from(preset.version.value).unwrap_or(u32::MAX),
             digest: crate::preset::preset_digest(),
         }),
-        auth,
-        billing,
-        server,
-        tenant,
-        audit,
-        mail,
-        jobs,
-        webhooks,
-        realtime,
-        file,
-        report,
+        auth: features.auth,
+        billing: features.billing,
+        server: features.server,
+        tenant: features.tenant,
+        audit: features.audit,
+        mail: features.mail,
+        jobs: features.jobs,
+        webhooks: features.webhooks,
+        realtime: features.realtime,
+        file: features.file,
+        report: features.report,
         activity,
         enums: Vec::new(),
         value_objects: extensions.value_objects,
@@ -250,7 +241,7 @@ pub(crate) fn build_ir(
         pages: extensions.pages,
         dashboard,
         modules,
-    })
+    }
 }
 
 fn lower_database(root: &SurfaceRoot) -> DatabaseIr {
@@ -280,7 +271,76 @@ fn canonicalize_entities(entities: &mut [EntityIr], relations: &mut [RelationIr]
     relations.sort_by(|left, right| left.id.cmp(&right.id));
 }
 
-#[allow(clippy::too_many_lines)]
+fn validate_entity_graph(
+    entities: &[EntityIr],
+    features: &LoweredFeatures,
+    pages: &[crate::surface::SurfacePage],
+    span: &appstruct_ir::SourceSpan,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if let Err(errors) = appstruct_ir::validate_form_rules(entities) {
+        diagnostics.extend(errors.errors().iter().map(|error| {
+            Diagnostic::error(
+                "AS2045",
+                format!("{}: {}", error.path, error.message),
+                span.clone(),
+            )
+        }));
+    }
+    if (!features.file.enabled || !features.auth.enabled)
+        && entities.iter().any(|entity| {
+            entity.fields.iter().any(|field| {
+                matches!(
+                    field.ui_semantic,
+                    Some(
+                        appstruct_ir::FieldSemanticIr::File | appstruct_ir::FieldSemanticIr::Files
+                    )
+                )
+            })
+        })
+    {
+        diagnostics.push(Diagnostic::error(
+            "AS2020",
+            "the file UI semantic requires both `modules.auth` and `modules.file` to be enabled",
+            span.clone(),
+        ));
+    }
+    if let Err(errors) = appstruct_ir::validate_aggregates(entities) {
+        diagnostics.extend(errors.errors().iter().map(|error| {
+            Diagnostic::error(
+                "AS2043",
+                format!("{}: {}", error.path, error.message),
+                span.clone(),
+            )
+        }));
+    }
+    if let Err(errors) = appstruct_ir::validate_charts(entities) {
+        diagnostics.extend(errors.errors().iter().map(|error| {
+            Diagnostic::error(
+                "AS2044",
+                format!("{}: {}", error.path, error.message),
+                span.clone(),
+            )
+        }));
+    }
+    for entity in entities {
+        let path = entity.table_name.as_str();
+        let conflicts = features.auth.enabled && matches!(path, "account" | "notifications")
+            || features.tenant.enabled && matches!(path, "team" | "credits")
+            || features.report.enabled && path == "results"
+            || features.auth.enabled && features.file.enabled && path == "files"
+            || features.tenant.enabled && path == "onboarding"
+            || path == "workspace" && pages.iter().any(|page| page.path.value == "/");
+        if conflicts {
+            diagnostics.push(Diagnostic::error(
+                "AS3012",
+                format!("resource path `{path}` conflicts with a generated route"),
+                span.clone(),
+            ));
+        }
+    }
+}
+
 fn lower_entities(
     surface_entities: Vec<SurfaceEntity>,
     known_entities: &BTreeSet<String>,
@@ -302,52 +362,7 @@ fn lower_entities(
         let (mut fields, mut entity_relations) =
             build_fields(&entity, &entity_id, known_entities, auth, diagnostics);
         validate_field_semantics(&entity, &fields, diagnostics);
-        let revision_conflict = entity.fields.iter().find(|field| {
-            field
-                .column
-                .as_ref()
-                .map_or(field.name.value.as_str(), |column| column.value.as_str())
-                == "revision"
-        });
-        if let Some(field) = revision_conflict {
-            diagnostics.push(Diagnostic::error(
-                "AS2012",
-                "`revision` is reserved for optimistic concurrency control",
-                field.span.clone(),
-            ));
-        } else {
-            fields.push(revision_field(&entity_id));
-        }
-        if entity.tenant_scoped {
-            if let Some(field) = entity.fields.iter().find(|field| {
-                field
-                    .column
-                    .as_ref()
-                    .map_or(field.name.value.as_str(), |column| column.value.as_str())
-                    == "tenant_id"
-            }) {
-                diagnostics.push(Diagnostic::error(
-                    "AS3036",
-                    "`tenant_id` is reserved for tenant isolation",
-                    field.span.clone(),
-                ));
-            } else {
-                fields.push(tenant_field(&entity_id));
-            }
-        }
-        if entity.soft_delete
-            && !fields.iter().any(|field| {
-                field.rust_name == "deleted_at"
-                    && field.nullable
-                    && matches!(field.ty, FieldTypeIr::Datetime)
-            })
-        {
-            diagnostics.push(Diagnostic::error(
-                "AS2041",
-                "soft_delete requires a nullable datetime field named `deleted_at`",
-                entity.span.clone(),
-            ));
-        }
+        inject_system_fields(&entity, &entity_id, &mut fields, diagnostics);
         let indexes = build_indexes(
             &entity,
             &entity_id,
@@ -390,6 +405,60 @@ fn lower_entities(
     }
     seeds.sort_by(|left, right| left.id.cmp(&right.id));
     (entities, relations, seeds)
+}
+
+fn inject_system_fields(
+    entity: &SurfaceEntity,
+    entity_id: &EntityId,
+    fields: &mut Vec<appstruct_ir::FieldIr>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let revision_conflict = entity.fields.iter().find(|field| {
+        field
+            .column
+            .as_ref()
+            .map_or(field.name.value.as_str(), |column| column.value.as_str())
+            == "revision"
+    });
+    if let Some(field) = revision_conflict {
+        diagnostics.push(Diagnostic::error(
+            "AS2012",
+            "`revision` is reserved for optimistic concurrency control",
+            field.span.clone(),
+        ));
+    } else {
+        fields.push(revision_field(entity_id));
+    }
+    if entity.tenant_scoped {
+        if let Some(field) = entity.fields.iter().find(|field| {
+            field
+                .column
+                .as_ref()
+                .map_or(field.name.value.as_str(), |column| column.value.as_str())
+                == "tenant_id"
+        }) {
+            diagnostics.push(Diagnostic::error(
+                "AS3036",
+                "`tenant_id` is reserved for tenant isolation",
+                field.span.clone(),
+            ));
+        } else {
+            fields.push(tenant_field(entity_id));
+        }
+    }
+    if entity.soft_delete
+        && !fields.iter().any(|field| {
+            field.rust_name == "deleted_at"
+                && field.nullable
+                && matches!(field.ty, FieldTypeIr::Datetime)
+        })
+    {
+        diagnostics.push(Diagnostic::error(
+            "AS2041",
+            "soft_delete requires a nullable datetime field named `deleted_at`",
+            entity.span.clone(),
+        ));
+    }
 }
 
 fn lower_display_field(
