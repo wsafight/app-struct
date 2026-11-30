@@ -251,7 +251,7 @@ fn collect_component_keys(expression: &Expression<'_>) -> Option<BTreeSet<String
 fn static_property_name<'key>(key: &'key PropertyKey<'_>) -> Option<&'key str> {
     match key {
         PropertyKey::StaticIdentifier(identifier) => Some(identifier.name.as_str()),
-        PropertyKey::StringLiteral(literal) => Some(literal.value.as_str()),
+        PropertyKey::StringLiteral(literal) => literal.value.as_str(),
         _ => None,
     }
 }

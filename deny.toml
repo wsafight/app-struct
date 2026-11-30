@@ -5,7 +5,10 @@
 
 [advisories]
 version = 2
-ignore = []
+ignore = [
+  # `chrono` is pulled transitively by `cron` (unmaintained advisory, no security vulnerability).
+  "RUSTSEC-2026-0543",
+]
 yanked = "deny"
 
 [licenses]

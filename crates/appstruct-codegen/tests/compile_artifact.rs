@@ -785,7 +785,7 @@ fn assert_m2_contract(artifacts: &[Artifact]) {
     assert!(backend.contains("APPSTRUCT_DB_MAX_CONNECTIONS"));
     assert!(
         artifact_text(artifacts, "backend/Cargo.toml")
-            .contains("sift-query = { version = \"=0.1.0\"")
+            .contains("sift-query = { version = \"=0.3.1\"")
     );
     let auth = artifact_text(artifacts, "backend/src/auth.rs");
     assert!(auth.contains("CorsLayer::permissive()"));
@@ -811,7 +811,7 @@ fn assert_m2_contract(artifacts: &[Artifact]) {
     assert!(artifact_text(artifacts, "backend/src/lib.rs").contains("MakeRequestUuid"));
     let web_lock = artifact_text(artifacts, "web/pnpm-lock.yaml");
     assert!(web_lock.contains("lockfileVersion"));
-    assert!(web_lock.contains("recharts@3.10.1"));
+    assert!(web_lock.contains("recharts@3.11.2"));
     assert!(artifact_text(artifacts, "web/pnpm-workspace.yaml").contains("overrides:"));
     assert!(artifact_text(artifacts, "web/.gitignore").contains("node_modules/"));
     query_contract::assert_query_contract(artifacts);
