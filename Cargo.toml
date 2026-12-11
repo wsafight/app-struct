@@ -40,10 +40,10 @@ minijinja = "=3.1.0"
 notify = "9.0.0"
 # oxc_* crates must move in lockstep: they share internal types across crate
 # boundaries, so mixed patch versions break the build.
-oxc_parser = "=0.160.0"
-oxc_span = "=0.160.0"
-oxc_allocator = "=0.160.0"
-oxc_ast = "=0.160.0"
+oxc_parser = "=0.162.0"
+oxc_span = "=0.162.0"
+oxc_allocator = "=0.162.0"
+oxc_ast = "=0.162.0"
 postgres = "0.19.14"
 rustls = "0.23.46"
 rustls-native-certs = "0.8.5"
@@ -59,7 +59,7 @@ similar = "3.2.1"
 toml = "1.2.3"
 syn = { version = "3.0.10", features = ["full"] }
 tempfile = "3.27.0"
-jsonschema = { version = "0.63.2", default-features = false }
+jsonschema = { version = "0.65.0", default-features = false }
 hex = "0.4.3"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 uuid = { version = "1.29.3", features = ["serde", "v7"] }
