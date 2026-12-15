@@ -177,7 +177,7 @@ fn http_helper_tokens() -> TokenStream {
             let envelope = serde_json::json!({
                 "operation": operation,
                 "kind": kind,
-                "tenant_id": context.tenant().map(|id| id.0.to_string()),
+                "tenant_id": context.tenant(),
                 "actor": context.actor().map(|actor| serde_json::json!({
                     "id": actor.id.to_string(),
                     "roles": actor.roles,
@@ -210,7 +210,7 @@ fn http_helper_tokens() -> TokenStream {
                     .header("x-appstruct-operation", operation)
                     .header("x-appstruct-kind", kind);
                 if let Some(tenant_id) = context.tenant() {
-                    builder = builder.header("x-appstruct-tenant", tenant_id.0.to_string());
+                    builder = builder.header("x-appstruct-tenant", tenant_id.to_string());
                 }
                 if let Some(actor) = context.actor() {
                     builder = builder.header("x-appstruct-actor", actor.id.to_string());
