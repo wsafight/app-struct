@@ -8,6 +8,9 @@ pages:
     component: AssignedTicketsPage
 
 value_objects:
+  RequestEscalationInput:
+    fields:
+      reason: { type: string, required: true }
   CloseTicketInput:
     fields:
       reason: { type: string, required: true }
@@ -56,13 +59,16 @@ entities:
         filterable: true
       status:
         type: enum
-        values: [open, in_progress, resolved, closed]
+        values: [open, in_progress, awaiting_approval, escalated, resolved, closed]
         required: true
         filterable: true
       description:
         type: text
         max_length: 4000
       close_reason:
+        type: text
+        max_length: 2000
+      escalation_reason:
         type: text
         max_length: 2000
       attachments:
@@ -76,12 +82,26 @@ entities:
       field: status
       initial: open
       transitions:
+        request_escalation:
+          from: [open, in_progress]
+          to: awaiting_approval
+          input: RequestEscalationInput
+          assign: { escalation_reason: reason }
+          access: { role: support_agent }
+        approve_escalation:
+          from: [awaiting_approval]
+          to: escalated
+          access: { role: support_manager }
+        reject_escalation:
+          from: [awaiting_approval]
+          to: in_progress
+          access: { role: support_manager }
         start_work:
           from: [open]
           to: in_progress
           access: { role: support_agent }
         resolve:
-          from: [open, in_progress]
+          from: [open, in_progress, escalated]
           to: resolved
           access: { role: support_agent }
         close:
@@ -102,6 +122,24 @@ entities:
       create: { authenticated: true }
       update: { authenticated: true }
       delete: { role: admin }
+
+  Escalation:
+    label: Escalations
+    table: escalations
+    tenant: true
+    fields:
+      id: { type: uuid, primary_key: true, generated: uuid_v7 }
+      ticket: { type: relation, target: Ticket, required: true, filterable: true, on_delete: restrict }
+      reason: { type: text, required: true }
+      approved_by: { type: uuid, required: true }
+      delivery: { type: enum, values: [queued, delivered], required: true, filterable: true }
+      approved_at: { type: datetime, generated: now, sortable: true }
+    access:
+      list: { any: [{ role: support_agent }, { role: support_manager }] }
+      read: { any: [{ role: support_agent }, { role: support_manager }] }
+      create: { deny: true }
+      update: { deny: true }
+      delete: { deny: true }
 
 commands:
   EscalateTicket:

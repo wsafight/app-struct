@@ -135,6 +135,34 @@ for mode in exists none; do
   fi
 done
 report passed 'same child in 168h' 'Three and One only'
+stage=approval
+send 201 "$alpha" /api/tickets/ "{\"account_id\":\"$customer\",\"subject\":\"Approval\"}"
+approval_id="$(jq -er .id "$out")"
+approval="/api/tickets/$approval_id/_transitions"
+send 200 "$alpha" "$approval/request_escalation" '{"reason":"Requires review"}'
+send 403 "$alpha" "$approval/approve_escalation" '{}' 2
+sql "UPDATE _appstruct_auth_accounts SET roles='[\"support_manager\"]' WHERE user_id='$actor'"
+sql 'ALTER TABLE escalations ADD CONSTRAINT force_failure CHECK (false)'
+send 500 "$alpha" "$approval/approve_escalation" '{}' 2
+[[ "$(sql "SELECT status FROM tickets WHERE id='$approval_id'")" == awaiting_approval ]]
+sql 'ALTER TABLE escalations DROP CONSTRAINT force_failure'
+sql "ALTER TABLE _appstruct_product_notifications ADD CONSTRAINT pause_delivery CHECK (event_key NOT LIKE 'approval:%')"
+send 200 "$alpha" "$approval/approve_escalation" '{}' 2
+send 412 "$alpha" "$approval/approve_escalation" '{}' 2
+[[ "$(sql "SELECT count(*) FROM escalations WHERE ticket_id='$approval_id' AND approved_by='$actor' AND delivery='queued'")" == 1 ]]
+for attempt in {1..40}; do
+  if [[ "$(sql "SELECT count(*) FROM _appstruct_jobs WHERE kind='support.notify_approval' AND last_error IS NOT NULL")" == 1 ]]; then break; fi
+  sleep 0.25
+done
+sql 'ALTER TABLE _appstruct_product_notifications DROP CONSTRAINT pause_delivery'
+for attempt in {1..80}; do
+  if [[ "$(sql "SELECT count(*) FROM escalations WHERE ticket_id='$approval_id' AND delivery='delivered'")" == 1 ]]; then break; fi
+  sleep 0.25
+done
+[[ "$(sql "SELECT count(*) FROM _appstruct_jobs WHERE kind='support.notify_approval' AND attempts>=2 AND status='succeeded'")" == 1 ]]
+[[ "$(sql "SELECT count(*) FROM _appstruct_product_notifications WHERE event_key='approval:$alpha:$approval_id' AND user_id='$actor'")" == 1 ]]
+sql "UPDATE _appstruct_auth_accounts SET roles='[\"support_agent\"]' WHERE user_id='$actor'"
+report passed 'rollback, one escalation, one delivery' 'notification retried separately'
 stage=browser
 if [[ "${APPSTRUCT_SKIP_BROWSER:-0}" == 1 ]]; then
   report not_run 'browser' 'API suite only'

@@ -14,7 +14,7 @@ preset:
 
 modules:
   rbac:
-    roles: [admin, sales_manager, support_agent, member]
+    roles: [admin, sales_manager, support_agent, support_manager, member]
   tenant:
     enabled: true
     rls: true
