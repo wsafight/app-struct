@@ -139,28 +139,12 @@ fn list_response_schema(entity: &EntityIr) -> Value {
             "data": { "type": "array", "items": item },
             "meta": {
                 "type": "object",
-                "oneOf": [
-                    {
-                        "title": "Offset pagination",
-                        "required": ["page", "page_size", "total"],
-                        "properties": {
-                            "page": { "type": "integer", "minimum": 1 },
-                            "page_size": { "type": "integer", "minimum": 1, "maximum": 100 },
-                            "total": { "type": "integer", "minimum": 0 },
-                            "total_exact": { "type": "boolean" },
-                        }
-                    },
-                    {
-                        "title": "Cursor pagination",
-                        "required": ["limit", "next_cursor", "previous_cursor", "has_more"],
-                        "properties": {
-                            "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
-                            "next_cursor": { "type": ["string", "null"] },
-                            "previous_cursor": { "type": ["string", "null"] },
-                            "has_more": { "type": "boolean" },
-                        }
-                    }
-                ]
+                "required": ["page", "page_size", "total"],
+                "properties": {
+                    "page": { "type": "integer", "minimum": 1 },
+                    "page_size": { "type": "integer", "minimum": 1, "maximum": 100 },
+                    "total": { "type": "integer", "minimum": 0 }
+                }
             }
         }
     })

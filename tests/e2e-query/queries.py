@@ -69,33 +69,15 @@ for index, score in enumerate(scores):
 page = client.request("/api/entries/", {"page": 2, "page_size": 4, "sort": "score,-title"})
 assert page["meta"] == {"page": 2, "page_size": 4, "total": 15}
 assert len(page["data"]) == 4 and all("secret" not in row for row in page["data"])
-bounded_small = client.request("/api/entries/", {"page": 1, "page_size": 4, "count": "bounded"})
-assert bounded_small["meta"] == {"page": 1, "page_size": 4, "total": 15, "total_exact": True}
-client.request("/api/entries/", {"count": "invalid"}, status=400)
-client.request("/api/entries/", {"limit": 3, "count": "bounded"}, status=400)
-
+for obsolete in [{"count":"bounded"}, {"cursor":"old"}, {"limit": 3}, {"direction":"next"}]:
+    client.request("/api/entries/", obsolete, status=400)
 for sort in ["score,-title", "-score,title", "created_at,-title", "-amount,title"]:
     query = {"sort": sort, "fields": "id,title,amount"}
     expected = client.request("/api/entries/", {**query, "page_size": 100})["data"]
-    first = client.request("/api/entries/", {**query, "limit": 3})
-    assert "total" not in first["meta"]
-    assert all(set(row) == {"id", "title", "amount"} for row in first["data"])
-    pages = [first]
-    while pages[-1]["meta"]["next_cursor"]:
-        assert len(pages) <= 5
-        pages.append(client.request("/api/entries/", {**query, "limit": 3, "cursor": pages[-1]["meta"]["next_cursor"]}))
-    assert [row for result in pages for row in result["data"]] == expected
-    for index in range(len(pages) - 1, 0, -1):
-        previous = client.request("/api/entries/", {**query, "limit": 3, "cursor": pages[index]["meta"]["previous_cursor"], "direction": "previous"})
-        assert previous["data"] == pages[index - 1]["data"]
-    token = first["meta"]["next_cursor"]
-    tampered = token[:20] + ("A" if token[20] != "A" else "B") + token[21:]
-    client.request("/api/entries/", {**query, "limit": 3, "cursor": tampered}, status=400)
-    client.request("/api/entries/", {"sort": "title", "limit": 3, "cursor": token}, status=400)
-
-long_cursor = client.request("/api/entries/", {"sort": "title", "limit": 1, "fields": "id"})["meta"]["next_cursor"]
-assert len(long_cursor) > 2000
-assert client.request("/api/entries/", {"sort": "title", "limit": 1, "fields": "id", "cursor": long_cursor})["data"][0]["id"] != records[0]["id"]
+    pages = [client.request("/api/entries/", {**query, "page_size": 3, "page": number}) for number in range(1,6)]
+    assert all(page["meta"]["total"] == 15 for page in pages)
+    assert [row for page in pages for row in page["data"]] == expected
+    assert client.request("/api/entries/", {**query, "page_size": 3, "page": 6}) == pages[-1]
 
 expression = {"any": [
     {"field": "score", "op": "is_null"},
@@ -179,11 +161,9 @@ subprocess.run(["psql", os.environ["APPSTRUCT_E2E_DATABASE_URL"], "-v", "ON_ERRO
 trend = client.request("/api/entries/_aggregate", {"group_by": "created_at", "time_bucket": "day", "q": "Import"})
 assert trend["data"] == [{"count": 1, "group_created_at": "2026-12-31"}, {"count": 1, "group_created_at": "2027-01-01"}]
 
-# A result above the export cap must fail before sending the CSV header, and bounded count caps at 10,000.
+# A result above the export cap must fail before sending the CSV header.
 subprocess.run(["psql", os.environ["APPSTRUCT_E2E_DATABASE_URL"], "-v", "ON_ERROR_STOP=1", "-v", f"tenant={alpha}"], input="INSERT INTO entries (id,title,status,tenant_id,revision) SELECT md5('overflow-' || i::text)::uuid, 'Overflow ' || i, 'todo', :'tenant'::uuid, 1 FROM generate_series(1,10001) i;", text=True, check=True, stdout=subprocess.DEVNULL)
-bounded_large = client.request("/api/entries/", {"page": 1, "page_size": 5, "count": "bounded"})
-assert bounded_large["meta"] == {"page": 1, "page_size": 5, "total": 10000, "total_exact": False}
-exact_large = client.request("/api/entries/", {"page": 1, "page_size": 5, "count": "exact"})
+exact_large = client.request("/api/entries/", {"page": 1, "page_size": 5})
 assert exact_large["meta"] == {"page": 1, "page_size": 5, "total": 10018}
 client.request("/api/entries/_export.csv", status=400)
-print("Query E2E passed: page totals, signed cursors, filters, facets, JSON CSV retry, UTC trends and tenant/field access.")
+print("Query E2E passed: page totals, page jumps, filters, facets, JSON CSV retry, UTC trends and tenant/field access.")

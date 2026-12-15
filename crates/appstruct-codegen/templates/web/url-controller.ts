@@ -17,26 +17,14 @@ export function parseResourceQuery(
   const pageSize = search.page_size ?? 25;
   const sort = search.sort ?? "";
   const trashMode = resource.softDelete && search.trash === "1";
-  const cursorMode = !trashMode && search.pagination === "cursor";
-  const cursor = cursorMode ? search.cursor : undefined;
-  const page = cursorMode && !cursor ? 1 : (search.page ?? 1);
+  const page = search.page ?? 1;
   const filters = buildResourceFilterQuery(fields, parameters);
   return {
     page,
     pageSize,
     sort,
     trashMode,
-    cursorMode,
-    query: cursorMode
-      ? {
-          cursor,
-          direction: cursor ? (search.direction ?? "next") : undefined,
-          limit: pageSize,
-          sort: sort || undefined,
-          q: search.q || undefined,
-          ...filters,
-        }
-      : {
+    query: {
           page,
           page_size: pageSize,
           sort: sort || undefined,
@@ -96,17 +84,6 @@ export function useResourceUrlController(resource: ResourceDefinition) {
           next.delete("cursor");
           next.delete("direction");
         }
-        return next;
-      });
-    },
-    moveCursor(cursor: string, direction: "next" | "previous", page: number) {
-      setSearchParams((current) => {
-        const next = new URLSearchParams(current);
-        next.set("cursor", cursor);
-        if (direction === "previous") next.set("direction", direction);
-        else next.delete("direction");
-        if (page > 1) next.set("page", String(page));
-        else next.delete("page");
         return next;
       });
     },

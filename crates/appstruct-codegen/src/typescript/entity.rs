@@ -48,8 +48,6 @@ pub(super) fn client(ir: &AppIr, entity: &EntityIr) -> String {
         r#"export const {variable} = {{
   list: (query: ListQuery = {{}}, options: RequestOptions = {{}}) => request<ListResponse<Partial<{model}>>>(listPath("{path}", query), options),
   lookup: (ids: string[], options: RequestOptions = {{}}) => request<{model}[]>("{path}_lookup?" + new URLSearchParams({{ ids: ids.join(",") }}), options),
-  listCursor: (query: CursorListQuery = {{}}, options: RequestOptions = {{}}) =>
-    request<CursorListResponse<Partial<{model}>>>(listPath("{path}", {{ limit: 25, ...query }}), options),
   aggregate: (query: AggregateQuery = {{}}, options: RequestOptions = {{}}) =>
     request<AggregateResponse>(aggregatePath("{path}_aggregate", query), options),
   facets: (query: FacetQuery, options: RequestOptions = {{}}) => request<FacetResponse>(facetPath("{path}_facets", query), options),

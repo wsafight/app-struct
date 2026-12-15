@@ -1,12 +1,8 @@
 # Generated Resource Queries
 
-Generated resource collection endpoints support offset pagination for table-style navigation and
-cursor pagination for stable traversal of large result sets. Search and declared filters work in
-both modes. Use this page for the request, response, OpenAPI, and TypeScript client contracts.
+## Pages and exact totals
 
-## Offset pagination
-
-Offset mode remains the default and includes an exact total:
+Every successful list request returns the page and exact total from one read-only snapshot. Out-of-range page numbers return the last available page, or page one for empty results. List endpoints reject `cursor`, `limit`, `direction` and `count`.
 
 ```text
 GET /api/tasks/?page=2&page_size=25&sort=-created_at&filter[status]=todo
@@ -15,7 +11,7 @@ GET /api/tasks/?page=2&page_size=25&sort=-created_at&filter[status]=todo
 ```json
 {
   "data": [],
-  "meta": { "page": 2, "page_size": 25, "total": 0 }
+  "meta": { "page": 1, "page_size": 25, "total": 0 }
 }
 ```
 
@@ -23,60 +19,6 @@ GET /api/tasks/?page=2&page_size=25&sort=-created_at&filter[status]=todo
 1 and 100. Search terms are matched as literal substrings; `%`, `_`, and `\` are escaped before the
 SQL `LIKE` pattern is applied. Declared sorts are applied in order and the primary key is appended
 when needed to keep the ordering deterministic.
-
-## Cursor pagination
-
-Supplying `limit`, `cursor`, or `direction` selects cursor mode. Start a traversal with `limit`;
-pass the returned opaque `next_cursor` to continue:
-
-```text
-GET /api/tasks/?limit=25&filter[status]=todo
-GET /api/tasks/?limit=25&cursor=<next_cursor>&filter[status]=todo
-```
-
-```json
-{
-  "data": [],
-  "meta": {
-    "limit": 25,
-    "next_cursor": null,
-    "previous_cursor": null,
-    "has_more": false
-  }
-}
-```
-
-Cursor mode accepts comma-separated sorts such as `sort=-created_at,title`, appending the primary
-key as a stable tie-breaker. At most four sort fields, including the primary key, are accepted.
-PostgreSQL null ordering is preserved in both traversal directions. The API fetches at most 100
-records without a total-count query. `page` and `page_size` cannot be combined with cursor mode.
-Tokens are signed, versioned Base64URL values bound to the entity and sort order. Clients must retain
-them unchanged and restart after changing filters or sorting. Configure `APPSTRUCT_CURSOR_KEY` with
-at least 32 bytes and share it across server instances to preserve cursors across restarts; otherwise
-a random process-local key is used. Tokens are capped at 16 KiB; if the sort values exceed that
-limit, use page-number pagination.
-
-Generated management tables use page-number pagination and exact totals by default, including sorted
-lists. The Web URL can explicitly opt into cursor traversal with `pagination=cursor`. Trash keeps
-page-number pagination. To move backward, send `previous_cursor` as `cursor` with `direction=previous`.
-
-The generated TypeScript client exposes the modes separately:
-
-```ts
-const page = await taskApi.list({ page: 1, page_size: 25 });
-const first = await taskApi.listCursor({ limit: 25, filters: { status: "todo" } });
-const next = await taskApi.listCursor({
-  limit: 25,
-  cursor: first.meta.next_cursor ?? undefined,
-  filters: { status: "todo" },
-});
-const previous = await taskApi.listCursor({
-  limit: 25,
-  cursor: next.meta.previous_cursor ?? undefined,
-  direction: "previous",
-  filters: { status: "todo" },
-});
-```
 
 ## Advanced filters and projection
 

@@ -1,10 +1,8 @@
 # 生成的资源查询
 
-生成的资源集合端点支持用于表格式导航的偏移分页，以及用于稳定遍历大型结果集的游标分页。搜索和已声明的过滤器在两种模式下都可用。本页给出请求、响应、OpenAPI 和 TypeScript 客户端契约。
+## 页码与精确总数
 
-## 偏移分页
-
-偏移模式仍是默认，并包含精确总数：
+每次成功查询返回同一只读快照下的当前页和精确总数。页码超出结果集时返回末页，空集返回第一页。列表不接受 `cursor`、`limit`、`direction` 或 `count`。
 
 ```text
 GET /api/tasks/?page=2&page_size=25&sort=-created_at&filter[status]=todo
@@ -13,56 +11,11 @@ GET /api/tasks/?page=2&page_size=25&sort=-created_at&filter[status]=todo
 ```json
 {
   "data": [],
-  "meta": { "page": 2, "page_size": 25, "total": 0 }
+  "meta": { "page": 1, "page_size": 25, "total": 0 }
 }
 ```
 
 `page` 从 1 开始，必须介于 1 和 10,000 之间。`page_size` 默认为 25，必须介于 1 和 100 之间。搜索词按字面子串匹配；在应用 SQL `LIKE` 模式之前会转义 `%`、`_` 和 `\`。已声明的排序按顺序应用，并在需要时追加主键以保持排序确定性。
-
-## 游标分页
-
-提供 `limit`、`cursor` 或 `direction` 会选择游标模式。用 `limit` 开始遍历；传入返回的不透明 `next_cursor` 以继续：
-
-```text
-GET /api/tasks/?limit=25&filter[status]=todo
-GET /api/tasks/?limit=25&cursor=<next_cursor>&filter[status]=todo
-```
-
-```json
-{
-  "data": [],
-  "meta": {
-    "limit": 25,
-    "next_cursor": null,
-    "previous_cursor": null,
-    "has_more": false
-  }
-}
-```
-
-游标模式接受 `sort=-created_at,title` 这样的多列排序，自动追加主键作为稳定排序条件。包含主键在内最多四列；前后翻页都保留 PostgreSQL 的空值排序。每次最多获取 100 条记录，不执行总数查询。`page` 和 `page_size` 不能与游标模式组合。
-
-游标是绑定实体和排序规则的签名 Base64URL 令牌，客户端必须原样保留。更改筛选或排序后从第一页重新开始。设置至少 32 字节的 `APPSTRUCT_CURSOR_KEY`，并在服务实例间共享，可以让游标在重启后继续有效；未配置时使用进程随机密钥。令牌上限为 16 KiB；排序值超过上限时使用页码分页。
-
-**管理表格默认使用页码分页和精确总数，包括排序后的列表。** Web URL 可以用 `pagination=cursor` 显式启用游标遍历；回收站仍使用页码。向后翻页时把 `previous_cursor` 作为 `cursor`，并传入 `direction=previous`。
-
-生成的 TypeScript 客户端分别暴露这两种模式：
-
-```ts
-const page = await taskApi.list({ page: 1, page_size: 25 });
-const first = await taskApi.listCursor({ limit: 25, filters: { status: "todo" } });
-const next = await taskApi.listCursor({
-  limit: 25,
-  cursor: first.meta.next_cursor ?? undefined,
-  filters: { status: "todo" },
-});
-const previous = await taskApi.listCursor({
-  limit: 25,
-  cursor: next.meta.previous_cursor ?? undefined,
-  direction: "previous",
-  filters: { status: "todo" },
-});
-```
 
 ## 高级筛选与字段投影
 
@@ -85,7 +38,7 @@ const page = await taskApi.list({
 
 空值操作符不接受值；IN 接受 1–100 个值，其余操作符要求一个值。筛选树最多 8 层、64 个节点、100 个值和 16 KiB。sift-query 校验类型和操作符，SQL 使用绑定参数。所有条件字段都必须可筛选且有读取权限；关系路径继续使用原有的 `filter[...]` 语法。
 
-`fields=id,title,status` 限制数据库读取的列和响应属性。排序字段按需内部补充读取，不会因此出现在响应里。未知、重复或无权限的字段会被拒绝；省略 `fields` 时返回所有可读字段。管理表格请求可见列，同时补充主键、版本号和工作流状态。列表和游标客户端使用 `Partial<Model>` 表示可能省略的属性，OpenAPI 同步反映这一契约。
+`fields=id,title,status` 限制数据库读取的列和响应属性。排序字段按需内部补充读取，不会因此出现在响应里。未知、重复或无权限的字段会被拒绝；省略 `fields` 时返回所有可读字段。管理表格请求可见列，同时补充主键、版本号和工作流状态。列表客户端使用 `Partial<Model>` 表示可能省略的属性，OpenAPI 同步反映这一契约。
 
 ## 筛选统计
 

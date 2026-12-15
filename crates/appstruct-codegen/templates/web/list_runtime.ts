@@ -11,18 +11,10 @@ export interface FilterQuery {
 export interface ListQuery extends FilterQuery {
   page?: number;
   page_size?: number;
-  count?: "exact" | "bounded";
   sort?: string;
   fields?: string[];
 }
 
-export interface CursorListQuery extends FilterQuery {
-  cursor?: string;
-  limit?: number;
-  direction?: "next" | "previous";
-  sort?: string;
-  fields?: string[];
-}
 
 export interface AggregateQuery extends FilterQuery {
   metrics?: string[];
@@ -35,13 +27,9 @@ export interface AggregateQuery extends FilterQuery {
 
 export interface ListResponse<T> {
   data: T[];
-  meta: { page: number; page_size: number; total: number; total_exact?: boolean };
+  meta: { page: number; page_size: number; total: number };
 }
 
-export interface CursorListResponse<T> {
-  data: T[];
-  meta: { limit: number; next_cursor: string | null; previous_cursor: string | null; has_more: boolean };
-}
 
 export interface AggregateRow { [key: string]: unknown; }
 
@@ -61,15 +49,11 @@ function facetPath(path: string, query: FacetQuery): string {
   return `${path}?${params}`;
 }
 
-function listPath(path: string, query: ListQuery | CursorListQuery): string {
+function listPath(path: string, query: ListQuery): string {
   const params = new URLSearchParams();
   if ("page" in query && query.page) params.set("page", String(query.page));
   if ("page_size" in query && query.page_size) params.set("page_size", String(query.page_size));
-  if ("count" in query && query.count) params.set("count", query.count);
   if ("sort" in query && query.sort) params.set("sort", query.sort);
-  if ("cursor" in query && query.cursor) params.set("cursor", query.cursor);
-  if ("limit" in query && query.limit) params.set("limit", String(query.limit));
-  if ("direction" in query && query.direction) params.set("direction", query.direction);
   if (query.fields?.length) params.set("fields", query.fields.join(","));
   appendFilterParams(params, query);
   const search = params.toString();

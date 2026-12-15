@@ -66,7 +66,6 @@ function resource(): ResourceDefinition {
       update: rs.fn(),
       remove: rs.fn(),
       aggregate: rs.fn(),
-      listCursor: rs.fn(),
       bulkUpdate: rs.fn(),
       bulkDelete: rs.fn(),
       exportCsv: rs.fn(),
@@ -487,32 +486,6 @@ describe("headless controllers", () => {
     await waitFor(() => expect(result.current.records[0]?.id).toBe("second"));
   });
 
-  it("uses cursor metadata without requesting a total count", async () => {
-    const invoice = resource();
-    rs.mocked(invoice.api.listCursor).mockResolvedValue({
-      data: [{ id: "one" }],
-      meta: {
-        limit: 25,
-        next_cursor: "next",
-        previous_cursor: null,
-        has_more: true,
-      },
-    });
-    const { result } = renderHook(
-      () =>
-        useResourceListController(invoice, {
-          cacheKey: "cursor",
-          cursorMode: true,
-          query: { limit: 25 },
-        }),
-      { wrapper: wrapper() },
-    );
-    await waitFor(() => expect(result.current.records[0]?.id).toBe("one"));
-    expect(result.current.total).toBe(0);
-    expect(result.current.nextCursor).toBe("next");
-    expect(result.current.previousCursor).toBeNull();
-    expect(invoice.api.list).not.toHaveBeenCalled();
-  });
 
   it("uses shared URL defaults and falls back for redacted labels", () => {
     const invoice = resource();
@@ -523,7 +496,6 @@ describe("headless controllers", () => {
     );
     expect(parsed.page).toBe(1);
     expect(parsed.pageSize).toBe(25);
-    expect(parsed.cursorMode).toBe(false);
     expect(
       "page_size" in parsed.query ? parsed.query.page_size : undefined,
     ).toBe(25);
@@ -535,16 +507,6 @@ describe("headless controllers", () => {
     expect(recordLabel(invoice, { id: "one" })).toBe("one");
   });
 
-  it("uses signed cursor pagination only when explicitly requested, including sorting", () => {
-    const parsed = parseResourceQuery(
-      resource(),
-      [amount],
-      new URLSearchParams("pagination=cursor&sort=-amount"),
-    );
-    expect(parsed.cursorMode).toBe(true);
-    expect(parsed.query.sort).toBe("-amount");
-    expect("limit" in parsed.query ? parsed.query.limit : undefined).toBe(25);
-  });
 
   it("preserves page numbers and nested advanced filters in sorted views", () => {
     const expression = {
@@ -562,7 +524,6 @@ describe("headless controllers", () => {
         where: JSON.stringify(expression),
       }),
     );
-    expect(parsed.cursorMode).toBe(false);
     expect(parsed.page).toBe(3);
     expect(parsed.query.where).toEqual(expression);
   });

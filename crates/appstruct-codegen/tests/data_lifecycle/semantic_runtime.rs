@@ -400,13 +400,12 @@ async fn file_semantic_crud_multi_field_bulk_and_csv_preserve_reference_integrit
 
 #[tokio::test]
 #[allow(clippy::too_many_lines)]
-async fn aggregate_create_rollback_cascade_file_release_and_bounded_list_counts_hold() {
+async fn aggregate_create_rollback_cascade_file_release_and_exact_list_counts_hold() {
     let Some((root, database, schema, router)) = setup().await else {
         return;
     };
     let (session, user_id) = register_admin_operator(&router, &database, "agg@ops.test").await;
 
-    // Seed 5 products and verify exact vs bounded list count modes:
     let mut first_product = String::new();
     for idx in 1..=5 {
         let res = json_req(
@@ -431,43 +430,8 @@ async fn aggregate_create_rollback_cascade_file_release_and_bounded_list_counts_
         json!({ "page": 1, "page_size": 2, "total": 5 })
     );
 
-    let bounded_under = json_req(
-        &router,
-        &session,
-        "GET",
-        "/api/products/?page=1&page_size=2&count=bounded",
-        None,
-        json!({}),
-    )
-    .await;
-    assert_eq!(bounded_under.status(), StatusCode::OK);
-    assert_eq!(
-        body_json(bounded_under).await["meta"],
-        json!({ "page": 1, "page_size": 2, "total": 5, "total_exact": true })
-    );
-
-    // Cap via APPSTRUCT_LIST_COUNT_LIMIT=3 and verify total_exact=false, plus count=exact override:
-    unsafe { std::env::set_var("APPSTRUCT_LIST_COUNT_LIMIT", "3") };
-    let capped = json_req(&router, &session, "GET", "/api/products/?page=1&page_size=2", None, json!({})).await;
-    let exact_override = json_req(
-        &router,
-        &session,
-        "GET",
-        "/api/products/?page=1&page_size=2&count=exact",
-        None,
-        json!({}),
-    )
-    .await;
-    unsafe { std::env::remove_var("APPSTRUCT_LIST_COUNT_LIMIT") };
-    assert_eq!(
-        body_json(capped).await["meta"],
-        json!({ "page": 1, "page_size": 2, "total": 3, "total_exact": false })
-    );
-    assert_eq!(
-        body_json(exact_override).await["meta"],
-        json!({ "page": 1, "page_size": 2, "total": 5 })
-    );
-
+    let last = json_req(&router,&session,"GET","/api/products/?page=4&page_size=2",None,json!({})).await;
+    assert_eq!(body_json(last).await["meta"], json!({"page":3,"page_size":2,"total":5}));
     for bad_query in ["/api/products/?count=approx", "/api/products/?limit=2&count=bounded"] {
         assert_eq!(
             json_req(&router, &session, "GET", bad_query, None, json!({}))

@@ -222,19 +222,6 @@ pub(super) fn list_parameters(ir: &AppIr, entity: &EntityIr) -> Vec<Value> {
             "page_size",
             &json!({ "type": "integer", "minimum": 1, "maximum": 100, "default": 25 }),
         ),
-        query_parameter(
-            "count",
-            &json!({ "type": "string", "enum": ["exact", "bounded"], "description": "Offset-pagination count strategy. `bounded` caps total counting at 10,000 rows and reports `total_exact`." }),
-        ),
-        query_parameter("cursor", &json!({ "type": "string", "maxLength": 16384 })),
-        query_parameter(
-            "direction",
-            &json!({ "type": "string", "enum": ["next", "previous"], "default": "next" }),
-        ),
-        query_parameter(
-            "limit",
-            &json!({ "type": "integer", "minimum": 1, "maximum": 100, "default": 25 }),
-        ),
         query_parameter("sort", &json!({ "type": "string" })),
         query_parameter("q", &json!({ "type": "string", "maxLength": 200 })),
         query_parameter(

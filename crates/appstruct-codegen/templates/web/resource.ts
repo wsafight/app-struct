@@ -6,8 +6,6 @@ import type {
   BulkDeleteRequest,
   BulkResult,
   BulkUpdateRequest,
-  CursorListQuery,
-  CursorListResponse,
   CollectionBatch,
   CollectionResponse,
   ListQuery,
@@ -147,10 +145,6 @@ export interface ResourceApi {
     query?: ListQuery,
     options?: { signal?: AbortSignal },
   ): Promise<ListResponse<ResourceRecord>>;
-  listCursor(
-    query?: CursorListQuery,
-    options?: { signal?: AbortSignal },
-  ): Promise<CursorListResponse<ResourceRecord>>;
   aggregate(
     query?: AggregateQuery,
     options?: { signal?: AbortSignal },

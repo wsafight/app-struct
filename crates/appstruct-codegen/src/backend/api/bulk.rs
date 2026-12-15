@@ -138,7 +138,7 @@ fn trash_handler(context: &BulkContext<'_>) -> TokenStream {
             if !state.extensions.#policy().can_list(&context).await? {
                 return Err(access_denied(&context));
             }
-            if query.cursor.is_some() || query.limit.is_some() || query.count.is_some() || query.sort.is_some() || query.q.is_some() || !query.filters.is_empty() {
+            if query.direction.is_some() || query.cursor.is_some() || query.limit.is_some() || query.count.is_some() || query.sort.is_some() || query.q.is_some() || !query.filters.is_empty() {
                 return Err(ApiError::InvalidQuery(
                     "trash only supports `page` and `page_size` pagination".to_owned()
                 ));
@@ -150,13 +150,20 @@ fn trash_handler(context: &BulkContext<'_>) -> TokenStream {
                     "`page` must be at least 1 and `page_size` must be between 1 and 100".to_owned()
                 ));
             }
+            let snapshot = state.database.begin().await?;
+            snapshot.start_read_snapshot(context.tenant()).await?;
+            let context = RequestContext::transaction_with_file(
+                &snapshot, &state.mail, &state.file, &state.realtime, context.shared_actor(), context.tenant(),
+            );
             let mut select = #module::select();
             #trash_scope
             select = select.order_by_asc(#module::Column::#primary_column);
             let total = select.clone().count(&context).await?;
+            let page = std::cmp::min(page, std::cmp::max(total.div_ceil(page_size), 1));
             let data = select.limit(page_size).offset((page - 1) * page_size).all(&context).await?
                 .into_iter().map(|model| redact_model(&context, model))
                 .collect::<Result<Vec<_>, _>>()?;
+            snapshot.commit().await?;
             Ok(Json(ListResponse {
                 data,
                 meta: ListMeta::Page { page, page_size, total, total_exact: None },

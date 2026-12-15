@@ -70,7 +70,6 @@ function resource(fields: FieldDefinition[]): ResourceDefinition {
     },
     api: {
       list: rs.fn(),
-      listCursor: rs.fn(),
       aggregate: rs.fn(),
       get: rs.fn(),
       create: rs.fn(),

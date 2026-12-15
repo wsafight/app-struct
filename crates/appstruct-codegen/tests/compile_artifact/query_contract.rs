@@ -50,15 +50,9 @@ fn relation_filter_applies_target_access_and_tenant_scope() {
 pub(super) fn assert_query_contract(artifacts: &[Artifact]) {
     let client = artifact_text(artifacts, "web/src/generated/client.ts");
     assert!(client.contains("ListResponse"));
-    assert!(client.contains("count?: \"exact\" | \"bounded\""));
-    assert!(client.contains("total_exact?: boolean"));
-    assert!(client.contains("CursorListResponse"));
+    assert!(!client.contains("listCursor"));
+    assert!(!client.contains("total_exact"));
     assert!(client.contains("ListResponse<Partial<Project>>"));
-    assert!(client.contains("CursorListResponse<Partial<Project>>"));
-    assert!(client.contains("listCursor"));
-    assert!(client.contains("{ limit: 25, ...query }"));
-    assert!(client.contains("direction?: \"next\" | \"previous\""));
-    assert!(client.contains("previous_cursor: string | null"));
     assert!(client.contains("AggregateQuery"));
     assert!(client.contains("AggregateResponse"));
     assert!(client.contains("aggregatePath"));
@@ -68,23 +62,15 @@ pub(super) fn assert_query_contract(artifacts: &[Artifact]) {
     assert!(client.contains("params.set(\"order\", query.order)"));
 
     let project_api = artifact_text(artifacts, "backend/src/api/project.rs");
-    assert!(project_api.contains("cursor pagination cannot be combined"));
+    assert!(project_api.contains("start_read_snapshot"));
     assert!(project_api.contains("like_contains_pattern"));
     assert!(project_api.contains("search_term_is_valid"));
     assert!(project_api.contains("MAX_SEARCH_CHARS"));
     assert!(project_api.contains("LikeExpr::new(pattern.clone())"));
     assert!(project_api.contains("list_page_is_valid"));
     assert!(project_api.contains("MAX_LIST_PAGE"));
-    assert!(project_api.contains("bounded_count"));
-    assert!(project_api.contains("DEFAULT_BOUNDED_LIST_COUNT"));
-    assert!(project_api.contains("APPSTRUCT_LIST_COUNT_LIMIT"));
-    let resource_runtime = artifact_text(artifacts, "backend/core/src/resource.rs");
-    assert!(resource_runtime.contains("URL_SAFE_NO_PAD"));
-    assert!(project_api.contains("decode::<project::Model>"));
-    assert!(project_api.contains("limit + 1"));
-    assert!(project_api.contains("ListMeta::Cursor"));
-    assert!(project_api.contains("order_by(&order, &project::Model::META, previous)"));
-    assert!(project_api.contains("previous_cursor"));
+    assert!(!project_api.contains("APPSTRUCT_LIST_COUNT_LIMIT"));
+    assert!(project_api.contains("total.div_ceil(page_size)"));
     let task_api = artifact_text(artifacts, "backend/src/api/task.rs");
     assert!(task_api.contains("filter[project.status]"));
     assert!(task_api.contains("project::Column::Status.eq(value)"));
@@ -115,11 +101,14 @@ fn assert_query_openapi(artifacts: &[Artifact]) {
     assert_eq!(item["required"], serde_json::json!([]));
     assert!(item["properties"]["id"].is_object());
     assert_eq!(meta["type"], "object");
-    assert_eq!(meta["oneOf"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        meta["required"],
+        serde_json::json!(["page", "page_size", "total"])
+    );
     let task_parameters = openapi["paths"]["/api/tasks/"]["get"]["parameters"]
         .as_array()
         .unwrap();
-    for name in ["cursor", "direction", "limit", "filter[project.status]"] {
+    for name in ["page", "page_size", "filter[project.status]"] {
         assert!(
             task_parameters
                 .iter()
