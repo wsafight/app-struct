@@ -306,6 +306,7 @@ pub struct CrudAccessIr {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum AccessRuleIr {
+    Deny,
     Public,
     Authenticated,
     Role { role: String },

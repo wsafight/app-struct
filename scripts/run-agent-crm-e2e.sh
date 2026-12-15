@@ -18,6 +18,13 @@ m6_cleanup_extra() {
 
 unset DATABASE_URL APPSTRUCT_E2E_DATABASE_URL ESCALATION_WEBHOOK_SECRET ESCALATION_WEBHOOK_URL
 cp -R "$workspace/starters/b2b-crm-ticketing" "$project"
+node - "$project/spec/support.yaml" <<'JS'
+const fs = require('node:fs');
+const path = process.argv[2];
+const source = fs.readFileSync(path, 'utf8');
+fs.writeFileSync(path, source.replace('table: tickets', 'table: tickets\n    revision_column: row_version')
+  .replace('delete: { role: admin }', 'delete: { deny: true }'));
+JS
 cd "$workspace"
 m6_build_cli >&2
 cli="$workspace/target/debug/appstruct"
@@ -31,8 +38,11 @@ initdb -D "$temporary_root/db" --no-locale -E UTF8 -U postgres -A scram-sha-256 
 pg_ctl -D "$temporary_root/db" -l "$temporary_root/database.log" -o "-c listen_addresses=127.0.0.1 -c unix_socket_directories='' -p $port" start >/dev/null
 APPSTRUCT_E2E_DATABASE_URL="postgresql://postgres:$password@127.0.0.1:$port/postgres"
 export DATABASE_URL="$APPSTRUCT_E2E_DATABASE_URL"
+if "$cli" --project "$project" db check-writes --entity Ticket >"$temporary_root/preflight.json"; then exit 1; fi
+jq -e '.blockers | length > 0' "$temporary_root/preflight.json" >/dev/null
 "$cli" --project "$project" migrate dev --accept >/dev/null
 "$cli" --project "$project" migrate apply >/dev/null
+"$cli" --project "$project" db check-writes --entity Ticket | jq -e '.blockers == [] and .revision_column == "row_version" and .operations == ["create","update"] and .migration_authorized == false' >/dev/null
 report passed "isolated database" "migration applied"
 stage=api
 cargo build --quiet --manifest-path "$project/generated/server/Cargo.toml" --target-dir "$m6_backend_target"
@@ -62,6 +72,7 @@ account="$(jq -er .id "$out")"
 send 201 "$alpha" /api/tickets/ "{\"account_id\":\"$account\",\"subject\":\"Test request\"}"
 ticket="$(jq -er .id "$out")"
 resource="/api/tickets/$ticket"
+send 403 "$alpha" "$resource" '{}' 1 DELETE
 close="$resource/_transitions/close"
 send 409 "$alpha" "$close" '{"reason":"wrong state"}'
 send 200 "$alpha" "$resource/_transitions/resolve" '{}'

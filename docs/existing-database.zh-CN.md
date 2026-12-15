@@ -19,7 +19,9 @@ cd imported-admin
 appstruct db pull --schema public --output spec/imported.yaml --review
 ```
 
-逐表确认字段、关系、警告和访问策略。脚本可以使用 `--access authenticated`，或 `--access role --role admin`；这些策略要求应用启用相应的认证/RBAC 能力。默认 `--access none` 会省略访问策略，资源在补齐策略前无法编译。根据业务分别收紧 list/read/create/update/delete；例如只读资源可以把写操作限定给管理员。
+逐表确认字段、关系、警告和访问策略。`--access authenticated` 或 `--access role --role admin` 只配置 list/read，所有写操作均为 `{ deny: true }`。`--access none` 不生成策略，补齐前无法编译。按需单独修改操作与字段的 `access.write`，用 `plan` 审阅授权差异。
+
+以应用账号运行 `appstruct db check-writes --entity Ticket`，在只读事务中核对 public 表、实际 CRUD 授权、租户列、版本和审计写入依赖。非零退出表示不可放行。现有非空 bigint 版本列可用实体的 `revision_column: row_version` 映射，不要把它再声明为普通字段。所有外部写入者也必须递增版本。该检查不执行 Policy、不授权迁移、不修改源库。
 
 复合主键、跨 schema 关系、数组、生成列及不支持的类型会产生定位到表/字段的警告。处理这些警告后，再把 `spec/imported.yaml` 加入根文件 `includes`，并检查与模板示例实体的表名冲突。AppStruct 使用 `revision` 列进行并发控制；源库没有该列时，需要审阅相应的结构变更。
 

@@ -38,6 +38,7 @@ pub(super) fn decode_rule(node: &Node) -> Result<Located<SurfaceAccessRule>, Dia
         rule,
         &[
             "role",
+            "deny",
             "public",
             "authenticated",
             "owner",
@@ -54,7 +55,16 @@ pub(super) fn decode_rule(node: &Node) -> Result<Located<SurfaceAccessRule>, Dia
             node.span.clone(),
         ));
     }
-    let value = if let Some(role) = rule.get("role") {
+    let value = if let Some(deny) = rule.get("deny") {
+        if !expect_bool(&deny.value, "access `deny`")? {
+            return Err(Diagnostic::error(
+                "AS1007",
+                "`deny` must be true when present",
+                deny.value.span.clone(),
+            ));
+        }
+        SurfaceAccessRule::Deny
+    } else if let Some(role) = rule.get("role") {
         SurfaceAccessRule::Role(expect_string(&role.value, "access `role`")?.value)
     } else if let Some(owner) = rule.get("owner") {
         SurfaceAccessRule::Owner(expect_string(&owner.value, "access `owner`")?.value)

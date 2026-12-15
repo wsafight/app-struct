@@ -130,6 +130,7 @@ impl SurfaceDomain {
 
 #[derive(Clone, Debug)]
 pub(crate) struct SurfaceEntity {
+    pub revision_column: Option<Located<String>>,
     pub name: Located<String>,
     pub label: Option<Located<String>>,
     pub display_field: Option<Located<String>>,
@@ -299,6 +300,7 @@ pub(crate) struct SurfaceAccess {
 
 #[derive(Clone, Debug)]
 pub(crate) enum SurfaceAccessRule {
+    Deny,
     Public,
     Authenticated,
     Role(String),

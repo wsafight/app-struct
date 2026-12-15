@@ -180,6 +180,7 @@ fn row(
 fn evaluate(rule: &AccessRuleIr, entity: &EntityIr, sample: &Sample<'_>) -> Evaluation {
     match rule {
         AccessRuleIr::Public => evaluation(Decision::Allowed, "public access is declared"),
+        AccessRuleIr::Deny => evaluation(Decision::Denied, "access is explicitly denied"),
         AccessRuleIr::Authenticated => evaluation(
             if sample.authenticated {
                 Decision::Allowed

@@ -13,6 +13,7 @@ mod preflight;
 mod preview;
 mod render;
 mod review;
+mod writes;
 
 use access::{resolve_access, valid_access_name};
 #[cfg(test)]
@@ -20,6 +21,10 @@ use output::resolve as resolve_output;
 
 #[derive(Clone, Debug, Subcommand)]
 pub(crate) enum DbCommand {
+    CheckWrites {
+        #[arg(long)]
+        entity: String,
+    },
     /// Create an App Spec draft from a live PostgreSQL schema.
     Pull {
         /// PostgreSQL schema to inspect.
@@ -117,6 +122,7 @@ struct PreparedPull {
 
 pub(crate) fn run(project: &Path, command: &DbCommand) -> ExitCode {
     match command {
+        DbCommand::CheckWrites { entity } => crate::agent::output(writes::check(project, entity)),
         DbCommand::Pull {
             schema,
             tables,

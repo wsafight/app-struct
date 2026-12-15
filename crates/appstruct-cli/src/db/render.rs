@@ -243,13 +243,18 @@ impl<'schema> RenderContext<'schema> {
         match access {
             AccessMode::None => {}
             AccessMode::Public => output.push_str(
-                "    access:\n      list: { public: true }\n      read: { public: true }\n      create: { public: true }\n      update: { public: true }\n      delete: { public: true }\n",
+                "    access:\n      list: { public: true }\n      read: { public: true }\n",
             ),
             AccessMode::Authenticated => output.push_str(
-                "    access:\n      list: { authenticated: true }\n      read: { authenticated: true }\n      create: { authenticated: true }\n      update: { authenticated: true }\n      delete: { authenticated: true }\n",
+                "    access:\n      list: { authenticated: true }\n      read: { authenticated: true }\n",
             ),
             AccessMode::Role(role) => render_access_rule(output, "role", role),
             AccessMode::Owner(owner) => render_access_rule(output, "owner", owner),
+        }
+        if !matches!(access, AccessMode::None) {
+            for operation in ["create", "update", "delete"] {
+                let _ = writeln!(output, "      {operation}: {{ deny: true }}");
+            }
         }
         output.push('\n');
     }

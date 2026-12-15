@@ -69,6 +69,7 @@ fn access(ir: &AppIr) -> BTreeMap<String, &AccessRuleIr> {
 fn allowed(policy: &AccessRuleIr, role: &str) -> Option<bool> {
     match policy {
         AccessRuleIr::Public | AccessRuleIr::Authenticated => Some(true),
+        AccessRuleIr::Deny => Some(false),
         AccessRuleIr::Role { role: expected } => Some(expected == role),
         _ => None,
     }

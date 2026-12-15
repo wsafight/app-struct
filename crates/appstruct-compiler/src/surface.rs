@@ -216,6 +216,7 @@ fn decode_entity(name: &str, entry: &MappingEntry) -> Result<SurfaceEntity, Diag
             "access",
             "tenant",
             "tenant_index",
+            "revision_column",
             "audit",
             "soft_delete",
             "display_field",
@@ -244,6 +245,7 @@ fn decode_entity(name: &str, entry: &MappingEntry) -> Result<SurfaceEntity, Diag
         .unwrap_or_default();
 
     Ok(SurfaceEntity {
+        revision_column: optional_string(mapping, "revision_column", "entity `revision_column`")?,
         name: Located {
             value: name.to_owned(),
             span: entry.key_span.clone(),

@@ -44,7 +44,8 @@ fn allows_anonymous(rule: &SurfaceAccessRule) -> bool {
         SurfaceAccessRule::Public => true,
         SurfaceAccessRule::Any(rules) => rules.iter().any(|rule| allows_anonymous(&rule.value)),
         SurfaceAccessRule::All(rules) => rules.iter().all(|rule| allows_anonymous(&rule.value)),
-        SurfaceAccessRule::Authenticated
+        SurfaceAccessRule::Deny
+        | SurfaceAccessRule::Authenticated
         | SurfaceAccessRule::Role(_)
         | SurfaceAccessRule::Owner(_)
         | SurfaceAccessRule::Entitlement(_) => false,

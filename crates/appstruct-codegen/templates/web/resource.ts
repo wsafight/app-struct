@@ -26,6 +26,7 @@ export type ResourceRecord = Record<string, unknown>;
 export type ResourceInput = Record<string, unknown>;
 
 export type AccessRule =
+  | { mode: "deny" }
   | { mode: "public" }
   | { mode: "authenticated" }
   | { mode: "role"; role: string }
@@ -75,6 +76,7 @@ export function canAccessRule(
   record?: ResourceRecord,
 ): boolean {
   if (rule.mode === "public") return true;
+  if (rule.mode === "deny") return false;
   if (rule.mode === "authenticated") return actor !== null;
   if (rule.mode === "role") return actor?.roles.includes(rule.role) ?? false;
   if (rule.mode === "any")

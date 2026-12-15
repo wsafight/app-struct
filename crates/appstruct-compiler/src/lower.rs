@@ -409,21 +409,44 @@ fn inject_system_fields(
     fields: &mut Vec<appstruct_ir::FieldIr>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    let column = entity
+        .revision_column
+        .as_ref()
+        .map_or("revision", |column| column.value.as_str());
     let revision_conflict = entity.fields.iter().find(|field| {
-        field
-            .column
-            .as_ref()
-            .map_or(field.name.value.as_str(), |column| column.value.as_str())
-            == "revision"
+        field.name.value == "revision"
+            || field
+                .column
+                .as_ref()
+                .map_or(field.name.value.as_str(), |column| column.value.as_str())
+                == column
     });
     if let Some(field) = revision_conflict {
         diagnostics.push(Diagnostic::error(
             "AS2012",
-            "`revision` is reserved for optimistic concurrency control",
+            format!("`{column}` is reserved for optimistic concurrency control"),
             field.span.clone(),
         ));
     } else {
-        fields.push(revision_field(entity_id));
+        let mut revision = revision_field(entity_id);
+        if let Some(name) = &entity.revision_column {
+            if column.len() > 63
+                || !column.starts_with(|ch: char| ch.is_ascii_lowercase())
+                || !column
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+                || matches!(column, "tenant_id" | "deleted_at")
+            {
+                diagnostics.push(Diagnostic::error(
+                    "AS2012",
+                    "invalid or reserved revision column",
+                    name.span.clone(),
+                ));
+            } else {
+                revision.column_name.clone_from(&name.value);
+            }
+        }
+        fields.push(revision);
     }
     if entity.tenant_scoped {
         if let Some(field) = entity.fields.iter().find(|field| {
