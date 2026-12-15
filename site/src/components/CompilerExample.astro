@@ -1,0 +1,96 @@
+---
+import {Code} from 'astro:components';
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import AppWindow from '@lucide/astro/icons/app-window';
+import Dashboard from '@lucide/astro/icons/layout-dashboard';
+import FileCode from '@lucide/astro/icons/file-code';
+import Maximize from '@lucide/astro/icons/maximize-2';
+import Workflow from '@lucide/astro/icons/workflow';
+import CopyButton from './CopyButton.astro';
+import {href} from '../catalog';
+import type {Lang} from '../i18n';
+
+interface Props { lang: Lang; }
+const {lang} = Astro.props;
+const isZh = lang === 'zh';
+const examples = [
+  {
+    id: 'close', icon: Workflow, label: isZh ? '工单工作流' : 'Ticket workflow', file: 'spec/support.yaml',
+    output: isZh ? '关单表单' : 'Close ticket form',
+    slug: 'agent/workflow', image: 'close-ticket.webp',
+    alt: isZh ? '生成的关单对话框，客服已填写关单原因' : 'Generated Close dialog with a reason supplied by the support agent',
+    link: isZh ? '跟踪 Ticket.close 的权限与输入' : 'Trace the permissions and input for Ticket.close',
+    code: `close:
+  from: [resolved]
+  to: closed
+  input: CloseTicketInput
+  assign:
+    close_reason: reason
+  access:
+    role: support_agent`,
+  },
+  {
+    id: 'dashboard', icon: Dashboard, label: isZh ? '运营仪表盘' : 'Dashboard', file: 'appstruct.yaml',
+    output: isZh ? '工单统计' : 'Ticket metrics',
+    slug: 'data/aggregates', image: 'crm-dashboard.webp',
+    alt: isZh ? '生成的 CRM 仪表盘，紧急待处理工单数为 6' : 'Generated CRM dashboard showing six urgent open tickets',
+    link: isZh ? '查看精确计数和分组汇总' : 'Explore exact counts and grouped metrics',
+    code: `widgets:
+  - id: urgent_open
+    entity: Ticket
+    chart: urgent_open
+    filters:
+      priority: urgent
+      status: open
+    span: 12`,
+  },
+];
+---
+<section class="examples" id="compiler" aria-label={isZh ? 'CRM 示例' : 'CRM examples'}>
+  <div role="tablist" aria-label={isZh ? 'CRM 示例' : 'CRM examples'} id="workbench">
+    {examples.map(({id, label, icon: Icon}, index) => (
+      <button type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={index === 0} tabindex={index === 0 ? 0 : -1}>
+        <Icon size={16}/>{label}
+      </button>
+    ))}
+  </div>
+  <div id="runtime">
+    {examples.map((example, index) => (
+      <div role="tabpanel" id={`panel-${example.id}`} aria-labelledby={`tab-${example.id}`} hidden={index !== 0}>
+        <div class="example-layout">
+          <div class="example-code">
+            <div class="example-file"><FileCode size={16}/>{example.file}</div>
+            <Code code={example.code} lang="yaml" theme="github-dark-default"/>
+            <CopyButton lang={lang}/>
+          </div>
+          <a class="app-preview" href={`${import.meta.env.BASE_URL}${example.image}`} target="_blank" rel="noopener noreferrer" title={isZh ? '查看原图' : 'View full size'}>
+            <div class="preview-heading"><AppWindow size={16}/>{example.output}<Maximize size={16}/></div>
+            <img src={`${import.meta.env.BASE_URL}${example.image}`} width="720" height="450" alt={example.alt} loading={index === 0 ? 'eager' : 'lazy'}/>
+          </a>
+        </div>
+        <a class="example-guide" href={href(example.slug, lang)}>{example.link}<ArrowRight size={15}/></a>
+      </div>
+    ))}
+  </div>
+</section>
+<script>
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.examples [role="tab"]')];
+  for (const [index, tab] of tabs.entries()) {
+    tab.addEventListener('click', () => {
+      for (const item of tabs) {
+        item.tabIndex = item === tab ? 0 : -1;
+        item.setAttribute('aria-selected', String(item === tab));
+        document.getElementById(item.getAttribute('aria-controls')!)!.hidden = item !== tab;
+      }
+    });
+    tab.addEventListener('keydown', event => {
+      const positions: Record<string, number> = {Home: 0, End: tabs.length - 1, ArrowLeft: index - 1, ArrowRight: index + 1};
+      const next = positions[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      target.focus();
+      target.click();
+    });
+  }
+</script>

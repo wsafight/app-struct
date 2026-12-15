@@ -1,5 +1,12 @@
 ---
 import {render, type CollectionEntry} from 'astro:content';
+import ArrowLeft from '@lucide/astro/icons/arrow-left';
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import ChevronDown from '@lucide/astro/icons/chevron-down';
+import FileCode from '@lucide/astro/icons/file-code';
+import ListTree from '@lucide/astro/icons/list-tree';
+import Link from '@lucide/astro/icons/link';
+import CopyButton from './CopyButton.astro';
 import Base from '../layouts/Base.astro';
 import DocSidebar from './DocSidebar.astro';
 import TableOfContents from './TableOfContents.astro';
@@ -17,20 +24,20 @@ const {lang, page, entry} = Astro.props;
 const isZh = lang === 'zh';
 const text = ui[lang];
 const {Content, headings} = await render(entry);
-const group = groups.find(item => item.id === page.group);
+const group = groups.find(item => item.id === page.group)!;
 const {previous, next} = neighbors(page.slug);
 const sourceFile = isZh ? (page.translation || page.source) : page.source;
 const sourceHref = `${import.meta.env.BASE_URL}source/${sourceFile}`;
 const hasToc = headings.some(h => h.depth === 2 || h.depth === 3);
 ---
 <Base title={`${page.title[lang]} — AppStruct`} description={page.description[lang]} lang={lang}>
-  <main id="main-content" class="docs-shell">
+  <main id="main-content" class="section-inner docs-shell">
     <div class="docs-chrome">
       <DocSidebar current={page.slug} lang={lang} />
       {hasToc && (
         <div class="docs-toc-stack">
-          <details class="docs-outline">
-            <summary>{text.toc}</summary>
+          <details class="docs-outline" open>
+            <summary><ListTree size={16}/>{text.toc}<ChevronDown size={14}/></summary>
             <TableOfContents headings={headings} lang={lang} />
           </details>
         </div>
@@ -41,27 +48,36 @@ const hasToc = headings.some(h => h.depth === 2 || h.depth === 3);
       data-pagefind-body
       data-pagefind-meta={`title:${page.title[lang]},lang:${lang}`}
     >
-      <p class="docs-kicker">{group?.number} / {group?.label[lang]}</p>
+      <div class="article-tools" data-pagefind-ignore>
+        <nav aria-label={isZh ? '当前位置' : 'Breadcrumb'}>
+          <a href={href('docs', lang)}>{text.docs}</a>
+          <span>/</span>
+          <a href={`${href('docs', lang)}#${group.id}`}>{group.label[lang]}</a>
+        </nav>
+        <a class="docs-source" href={sourceHref} title={sourceFile}>
+          <FileCode size={15}/>{isZh ? '查看原文' : 'View source'}
+        </a>
+      </div>
       <h1>{page.title[lang]}</h1>
       <p class="docs-lead">{page.description[lang]}</p>
-      <a class="docs-source" href={sourceHref}>
-        {isZh ? `查看原文 · ${sourceFile}` : `View source · ${sourceFile}`}
-      </a>
       <div class:list={['prose', {'prose-zh': isZh}]}><Content /></div>
-      <nav class="docs-pager" aria-label={text.pager}>
+      <nav class="docs-pager" aria-label={text.pager} data-pagefind-ignore>
         {previous ? (
           <a href={href(previous.slug, lang)}>
-            <span>{text.previous}</span>
+            <span><ArrowLeft size={15}/>{text.previous}</span>
             <strong>{previous.title[lang]}</strong>
           </a>
         ) : <span></span>}
         {next ? (
           <a href={href(next.slug, lang)}>
-            <span>{text.next}</span>
+            <span>{text.next}<ArrowRight size={15}/></span>
             <strong>{next.title[lang]}</strong>
           </a>
         ) : <span></span>}
       </nav>
     </article>
+    <template id="heading-link"><a class="heading-anchor" aria-label={text.linkHeading} title={text.linkHeading}><Link size={16}/></a></template>
+    <template id="copy-button"><CopyButton lang={lang}/></template>
   </main>
+  <script>import '../scripts/article';</script>
 </Base>

@@ -10,28 +10,6 @@ database when the API starts.
 `database.dev.migration` only controls `appstruct dev`. Production backend startup is always
 unmanaged: it connects to PostgreSQL but never plans, creates, validates, or applies migrations.
 
-## Review and record a release
-
-After building, run `appstruct plan --baseline ../previous` and `appstruct --format json deploy verify`.
-Collect `source_id`, `plan_id`, `build_id` and a `checks` array in a separate JSON evidence file.
-Each check needs `name`, `status` (`passed`), `expected`, `actual` and `rerun` strings. Include every
-scenario in the plan's `verify` list, `runtime_policy`, `migration_rehearsal`, `rls` when enabled,
-and the names listed in the optional `scenarios/required.json` string array. Record actual results
-for this build in trusted CI. Missing, duplicate, failed and skipped checks block approval.
-
-```bash
-candidate=(--baseline ../previous --environment production --evidence ../evidence.json)
-appstruct deploy review "${candidate[@]}"
-appstruct deploy approve "${candidate[@]}" --review-id "$REVIEW_ID" --actor "$REVIEWER" --action migration
-appstruct deploy record "${candidate[@]}" --approval-id "$APPROVAL_ID" --actor "$OPERATOR" --action migration --outcome "$OUTCOME"
-```
-
-Review is read-only. After approval, run the separate migration job and record `succeeded` or
-`failed`. Obtain a separate approval for `--action application`. Each approval accepts one result.
-Source, plan, target, evidence and artifacts must still match. Fly and Railway no longer apply
-migrations during deployment. The CLI never deploys or authenticates reviewers. Restrict approvals
-and evidence production in CI and protect the archives in `.appstruct/releases/` against changes.
-
 ## Build Artifacts
 
 Production Web builds default to the current origin. The generated nginx configuration proxies
@@ -64,6 +42,8 @@ or unsafe artifact paths block promotion. The manifest contains no environment v
 so one build can be promoted across environments.
 
 Legacy projects without `app/backend` produce `appstruct-generated-backend` instead.
+
+### Docker Compose
 
 Official templates also include a production `Dockerfile`, a Web image under `deploy/`,
 `compose.production.yaml`, and `deploy/smoke.mjs`. Run `appstruct build` before building images;
@@ -103,38 +83,10 @@ Ship the backend binary and Web `dist/` directory as immutable artifacts. The re
 runs migrations also needs the matching AppStruct CLI, project root marker, migration files,
 and schema snapshot. Do not build from a mutable branch inside the production runtime.
 
-## Runtime Configuration
+## Before going live
 
-The backend reads configuration from its process environment:
-
-| Variable | Requirement | Meaning |
-| --- | --- | --- |
-| `DATABASE_URL` | required | PostgreSQL connection URL |
-| `APPSTRUCT_DB_MAX_CONNECTIONS` | optional | pool size, default 20 |
-| `APPSTRUCT_DB_MIN_CONNECTIONS` | optional | pool floor, default 1 |
-| `APPSTRUCT_DB_CONNECT_TIMEOUT_SECS` | optional | connect timeout, default 8 |
-| `APPSTRUCT_DB_ACQUIRE_TIMEOUT_SECS` | optional | pool acquire timeout, default 8 |
-| `APPSTRUCT_DB_IDLE_TIMEOUT_SECS` | optional | idle connection timeout, default 300 |
-| `APPSTRUCT_DB_MAX_LIFETIME_SECS` | optional | connection max lifetime, default 1800 |
-| `APPSTRUCT_BIND` | optional | listen address, default `127.0.0.1:3000` |
-| `RUST_LOG` | optional | tracing filter |
-| `APPSTRUCT_LOG_FORMAT` | optional | `text` (default) or newline-delimited `json`; other values block startup |
-| `APPSTRUCT_ENV` | set to `production` for Auth applications | enables production Auth defaults |
-| `APPSTRUCT_ALLOWED_ORIGIN` | required when `APPSTRUCT_ENV=production` for Auth; optional CORS allowlist otherwise | exact allowed browser origin |
-| `APPSTRUCT_FRONTEND_URL` | required when `APPSTRUCT_ENV=production` | public Web origin |
-| `APPSTRUCT_COOKIE_SECURE` | normally `true` in production | Secure attribute for Auth cookies |
-| `APPSTRUCT_SESSION_TTL_HOURS` | optional | positive session lifetime, default 720 |
-| `APPSTRUCT_AUTH_MAIL_MODE` | `smtp` when production password reset is enabled | Auth mail adapter |
-| `APPSTRUCT_SMTP_HOST` | required for SMTP | SMTP relay host |
-| `APPSTRUCT_SMTP_PORT` | optional | SMTP relay port |
-| `APPSTRUCT_SMTP_USERNAME` | required for SMTP | SMTP credential |
-| `APPSTRUCT_SMTP_PASSWORD` | required for SMTP | SMTP secret |
-| `APPSTRUCT_SMTP_FROM` | required for SMTP | valid sender mailbox |
-| `APPSTRUCT_RESEND_API_KEY` | required for Resend Mail | server-side API credential |
-
-Inject secrets through the deployment platform. Do not bake `.env`, database credentials, or
-SMTP credentials into an image or static Web assets. Terminate TLS at a trusted reverse proxy
-or load balancer and use a TLS-protected PostgreSQL connection as required by the environment.
+1. [Configure the runtime and network](runtime-config.md). Keep secrets out of the build.
+2. [Review the release evidence](release-review.md) and approve migrations and application deployment separately.
 
 ## Release Order
 
@@ -153,36 +105,6 @@ Run each release against one immutable artifact set:
 Migration apply uses an advisory lock, validates ordered history and checksums, and checks live
 catalog drift after all pending migrations complete. A dirty non-transactional migration,
 checksum mismatch, history gap, or drift blocks the release and requires investigation.
-
-## Process And Network Model
-
-Bind the backend to an internal interface such as `0.0.0.0:3000` only when the runtime network
-requires it. Expose it through a reverse proxy that provides HTTPS, request size limits, access
-logs, and deployment-level timeouts. Serve the Web directory from a static host or CDN and
-route unknown application paths back to `index.html`.
-
-The generated backend exposes `/health/live` for process liveness, `/health/ready` for a database
-ping, and a Prometheus-compatible `/metrics` endpoint with readiness, bounded HTTP histograms and
-job attempt metrics. See [Metrics And Database Workloads](observability.md) for labels and queries.
-Successful responses include `X-Request-Id`; an incoming request ID is preserved and otherwise the
-backend creates one. Keep the old release available until readiness and a database-backed smoke
-journey both succeed.
-
-Auth, Mail, and File configuration is validated before the listener begins serving requests.
-Invalid environment values return a startup error and a non-zero process status; they do not
-panic. Treat repeated startup failures as a deployment configuration problem rather than a
-liveness failure.
-
-The backend handles `SIGINT` and `SIGTERM`. On either signal it initiates HTTP graceful shutdown,
-stops the Jobs worker, waits for the in-flight job handler and HTTP requests to finish, and only
-then releases the database connection. Configure the platform termination grace period to exceed
-the longest permitted request and job-handler duration.
-
-When Mail and Jobs are both enabled, the default application starts a worker filtered to
-`mail.send`; it cannot claim unrelated custom jobs. Applications that own a custom entrypoint can
-register a comprehensive handler with `AppExtensions::builder().job_handler(handler)` before
-constructing `Application`. If Jobs is enabled without Mail or a registered handler, startup logs
-a warning and leaves the worker stopped rather than consuming jobs it cannot handle.
 
 ## Failure And Rollback
 

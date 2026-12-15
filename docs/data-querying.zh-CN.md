@@ -53,6 +53,8 @@ const page = await taskApi.list({
 
 `other_count` 是返回分桶之外的行数。管理页面会显示枚举和布尔字段的统计。TypeScript API 提供 `taskApi.facets({ facet: ["status"], where: ... })`。
 
+高级筛选编辑器支持最多 8 层、64 个节点和 100 个值的嵌套 AND/OR 条件，保留已保存的树结构，错误定位到条件。标量统计项可点击切换条件，包含空值桶。列表字段投影自动补充可读的币种和 owner 等显示/操作依赖，CSV 金额导出也补充可读币种列。
+
 ## 关系过滤器
 
 当关系字段和目标字段都声明 `filterable: true` 时，出站关系可以暴露一跳目标过滤器。例如，可过滤的 `Task.project` 关系和可过滤的 `Project.status` 字段会产出：
@@ -62,73 +64,11 @@ GET /api/tasks/?filter[project.status]=active
 GET /api/tasks/?filter[project.created_at][gte]=2026-01-01T00:00:00Z
 ```
 
-只接受 OpenAPI 中发布的生成过滤路径。不支持的参数会以 invalid-query 响应失败。关系过滤器实现为目标键子查询。目标实体的列表访问规则和租户范围会在其值过滤器之前应用于每个子查询内部，因此结果行和偏移总数无法泄露不可访问的相关记录。
+只接受 OpenAPI 中发布的生成过滤路径。不支持的参数会以 invalid-query 响应失败。关系过滤器实现为目标键子查询。目标实体的列表访问规则和租户范围会在其值过滤器之前应用于每个子查询内部，因此结果行和精确总数无法泄露不可访问的相关记录。
 
-列表和详情载荷当前将关系字段暴露为外键值。它们不会为每条记录发起目标查找，因此不会创建隐式 N+1 查询路径。未来的关系展开契约必须批量处理目标键，保留目标读策略和租户范围，并在 Admin 表格能显示相关标签而不是标识符之前，在 OpenAPI 和生成的 TypeScript 客户端中发布展开后的响应形状。
+## 反向关联与滚动时间
 
-## 聚合与分组
-
-每个生成的资源都暴露一个有界报表端点：
-
-```text
-GET /api/tasks/_aggregate?metrics=count,sum:priority,avg:priority&group_by=project.status&limit=20
-```
-
-`metrics` 是逗号分隔列表。`count`（或 `count:*`）始终可用。标记为 `filterable: true` 的字段在为整数、bigint 或 decimal 值时可以使用 `sum` 和 `avg`；`min` 和 `max` 额外支持 string、enum、date 和 datetime 字段。`group_by` 接受除 JSON 以外的可过滤标量字段，以及 `project.status` 这类一跳 to-one 关联维度；每个请求最多使用一个关联维度。重复或不支持的指标和分组会作为无效查询失败。
-
-```json
-{
-  "data": [
-    {
-      "group_project_status": "active",
-      "count": 12,
-      "sum_priority": 31,
-      "avg_priority": 2.5833333333333335
-    }
-  ],
-  "meta": {
-    "metrics": ["count", "sum:priority", "avg:priority"],
-    "group_by": ["project.status"],
-    "limit": 20,
-    "order": "desc"
-  }
-}
-```
-
-结果属性使用 `group_<field>` 和 `<metric>_<field>` 别名，关联维度中的点会转换为下划线。省略 `metrics` 参数时默认为 `count`。`limit` 默认为 100，必须介于 1 和 500 之间；它限制返回的分组数，而不是源行数。分组先按第一个指标排序（默认 `desc`，也可使用 `order=asc`），再按维度排序，因此 Top-N 结果是确定的。搜索、标量过滤器和一跳关系过滤器使用与列表查询相同的参数。源实体和分组目标实体都会应用列表权限、租户、软删除和字段读取规则，因此聚合不会泄露不可访问的数据。
-
-生成的 TypeScript 客户端接受数组并将它们序列化为逗号分隔的传输格式：
-
-```ts
-const report = await taskApi.aggregate({
-  metrics: ["count", "sum:priority"],
-  group_by: ["project.status"],
-  limit: 20,
-  filters: { "project.status": "active" },
-});
-```
-
-### 声明式资源图表
-
-实体可以为生成的资源摘要声明经过校验的图表：
-
-```yaml
-entities:
-  Task:
-    charts:
-      total_tasks:
-        label: Total tasks
-        type: kpi
-        measure: count
-      by_project_status:
-        label: Tasks by project status
-        type: horizontal_bar
-        dimension: project.status
-        measure: count
-        limit: 20
-```
-
-当前支持 `kpi`、`bar`、`horizontal_bar` 和 `donut`。KPI 不使用维度；其他类型必须指定可过滤的标量字段或一跳 to-one 关联维度。指标沿用聚合端点的 `count`、`sum:<field>`、`avg:<field>`、`min:<field>` 和 `max:<field>` 契约。编译器会拒绝未知路径、更深层关联、不兼容指标、1-100 之外的上限，以及单个实体超过 20 个图表的配置。日期分桶和折线图会等聚合端点具备明确的时间分桶契约后再支持。
+客户列表的 `filter[related.Ticket.account_id]=exists` 只检查直接外键。改为 `none` 表示没有可见的匹配记录。可叠加 `filter[related.Ticket.account_id.status]=open` 与 `filter[related.Ticket.account_id.created_at]=last_168h`，条件作用于同一行。子资源列表权限、字段读取、租户和软删除条件都参与子查询。保存视图存储规则，每次请求按同一时间点重新计算最近 168 小时；工单列表也接受 `filter[created_at]=last_168h`。
 
 ## 字段级访问
 
@@ -148,17 +88,4 @@ api_key:
 - [标量值](scalar-values.zh-CN.md)：bigint、decimal 与日期时间的 JSON 表示
 - [保存视图](saved-views.zh-CN.md)：持久化列表查询状态
 - [关系展示](relation-display.zh-CN.md)：批量 lookup 标签
-
-## 趋势报表与筛选体验
-
-`/_aggregate?metrics=count&group_by=created_at&time_bucket=month` 按月聚合。`time_bucket` 接受 day/week/month，要求分组中恰好一个本资源的可筛选 date/datetime 字段，并继续检查读权限。Datetime 使用 UTC，周从周一开始，返回 YYYY-MM-DD 周期起点。没有记录的周期不补零。
-
-`order_by=metric|group` 选择指标或分组排序；普通查询默认指标降序，周期查询默认分组升序。组排序要求有分组，`order=asc|desc` 可以覆盖方向，仍受 500 组上限约束。
-
-Web Summary 支持选择指标、分组、周期、图表及组数，配置写入 URL，可以随私有或团队视图保存。改变报表设置保留列表所在页；点击柱形、扇区或表格中的链接进入匹配记录的第一页。周期链接使用包含起点、排除下个周期起点的范围，并保留已有筛选。不能精确表示的大数聚合只展示精确值表格。
-
-高级筛选编辑器支持最多 8 层、64 个节点和 100 个值的嵌套 AND/OR 条件，保留已保存的树结构，错误定位到条件。标量统计项可点击切换条件，包含空值桶。列表字段投影自动补充可读的币种和 owner 等显示/操作依赖，CSV 金额导出也补充可读币种列。
-
-## 反向关联与滚动时间
-
-客户列表的 `filter[related.Ticket.account_id]=exists` 只检查直接外键。改为 `none` 表示没有可见的匹配记录。可叠加 `filter[related.Ticket.account_id.status]=open` 与 `filter[related.Ticket.account_id.created_at]=last_168h`，条件作用于同一行。子资源列表权限、字段读取、租户和软删除条件都参与子查询。保存视图存储规则，每次请求按同一时间点重新计算最近 168 小时；工单列表也接受 `filter[created_at]=last_168h`。
+- [聚合与趋势](aggregates.zh-CN.md)：按维度或时间段汇总数据

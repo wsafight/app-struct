@@ -28,7 +28,7 @@ const altHref = lang === 'zh' ? enHref : zhHref;
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#090c0a" />
+    <meta name="theme-color" content="#111414" />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="en" href={enUrl} />
     <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
@@ -47,7 +47,7 @@ const altHref = lang === 'zh' ? enHref : zhHref;
         const theme = stored === 'light' || stored === 'dark' ? stored : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
         document.documentElement.dataset.theme = theme;
         const themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) themeMeta.setAttribute('content', theme === 'light' ? '#f6f5f0' : '#090c0a');
+        if (themeMeta) themeMeta.setAttribute('content', theme === 'light' ? '#ffffff' : '#111414');
       })();
     </script>
   </head>

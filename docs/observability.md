@@ -52,9 +52,9 @@ APPSTRUCT_E2E_DATABASE_URL=postgresql://localhost/appstruct_benchmark_test \
 ```
 
 The default dataset has 25,000 rows per tenant and two tenants. The runner checks field access and
-tenant isolation, then measures offset lists, cursor lists, aggregate count, individual reads and
+tenant isolation, then measures page-number lists, second-page requests, aggregate count, individual reads and
 audited create/update/soft-delete journeys at 1, 8 and 24 concurrent clients. Each phase warms up
-five times and runs 200 operations. A final 15-second mixed phase combines reads, cursor lists,
+five times and runs 200 operations. A final 15-second mixed phase combines reads, second-page requests,
 counts and audited writes at the highest concurrency. CRUD latency is for the entire three-request
 journey. Responses are validated, so an authorization error or incorrect row count fails even when
 latency is low. It also verifies that varying resource IDs and unmatched URLs do not create metric
@@ -97,6 +97,6 @@ Offset lists return an exact `meta.total`, so every page request pays for a `COU
 - The exact count was a parallel sequential scan of about 51 ms per request. It stayed a sequential scan with a composite index on `(tenant_id, code, id)` restricted to live rows, so an index does not remove this cost.
 - Deep `OFFSET` pages also cost more. At offset 500,000 the page took about 200 to 260 ms, and at offset 990,000 about 417 ms, with a cold-cache outlier of 2.6 s. With that composite index the same pages took about 78 ms and 127 ms. When deep pages matter, declare such an index with [schema indexes](schema-indexes.md); on a `tenant: true` soft-delete entity, `fields: [tenant_id, code, id]` with `where: deleted_at IS NULL` compiles to that index.
 
-Cursor lists do not compute a total or skip rows, so they stay in single-digit milliseconds at this size. For clients that do not need page numbers or a total, such as a mobile client, use `limit` with cursors.
+The cursor row is historical. Current [resource lists](data-querying.md) only support page numbers and exact totals. They reject `cursor` and `limit`.
 
-Page-number lists with exact totals remain the default. Treat roughly 1,000,000 rows per tenant at 24 concurrent clients on a single host as the point where they can exceed the default budget. This run did not test estimated or capped totals, so no change to the list contract was made. Per-request cost at one client (about 50 ms) is the more relevant figure for a single user.
+Treat roughly 1,000,000 rows per tenant at 24 concurrent clients on a single host as the point where they can exceed the default budget. This run did not test estimated or capped totals, so no change to the list contract was made. Per-request cost at one client (about 50 ms) is the more relevant figure for a single user.

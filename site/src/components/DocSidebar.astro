@@ -1,6 +1,10 @@
 ---
 import {groupedPages, href} from '../catalog';
 import {ui, type Lang} from '../i18n';
+import ChevronDown from '@lucide/astro/icons/chevron-down';
+import BookOpen from '@lucide/astro/icons/book-open';
+import PanelLeft from '@lucide/astro/icons/panel-left';
+import GroupIcon from './GroupIcon.astro';
 
 interface Props {
   current?: string;
@@ -11,18 +15,23 @@ const {current, lang} = Astro.props;
 const text = ui[lang];
 ---
 <nav class="docs-sidebar" aria-label={text.docsNav}>
-  <details class="docs-nav-panel">
-    <summary>{text.browseDocs}</summary>
+  <details class="docs-nav-panel" open>
+    <summary><PanelLeft size={16}/>{text.browseDocs}<ChevronDown size={14}/></summary>
     <div class="docs-nav-groups">
+      <a class="docs-all" href={href('docs', lang)} aria-current={!current ? 'page' : undefined}>
+        <BookOpen size={17}/>{text.docsNav}
+      </a>
       {groupedPages.map(group => (
-        <section class="docs-group">
-          <h2>{group.number} / {group.label[lang]}</h2>
-          {group.pages.map(page => (
-            <a href={href(page.slug, lang)} aria-current={page.slug === current ? 'page' : undefined}>
-              {page.title[lang]}
-            </a>
-          ))}
-        </section>
+        <details class="docs-group" open={group.pages.some(page => page.slug === current) || (!current && group.id === 'start')}>
+          <summary><GroupIcon id={group.id}/>{group.label[lang]}<ChevronDown size={14}/></summary>
+          <div>
+            {group.pages.map(page => (
+              <a href={href(page.slug, lang)} aria-current={page.slug === current ? 'page' : undefined}>
+                {page.title[lang]}
+              </a>
+            ))}
+          </div>
+        </details>
       ))}
     </div>
   </details>
