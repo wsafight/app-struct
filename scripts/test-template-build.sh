@@ -27,9 +27,12 @@ export PATH="$temporary_root/bin:$PATH"
 export APPSTRUCT_TEST_CALLS="$temporary_root/calls"
 APPSTRUCT_TEMPLATE_CLI="$temporary_root/bin/appstruct" APPSTRUCT_TEMPLATE=dashboard \
   bash "$workspace/scripts/run-template-build.sh"
-[[ "$(wc -l <"$APPSTRUCT_TEST_CALLS" | tr -d ' ')" == 2 ]]
+[[ "$(wc -l <"$APPSTRUCT_TEST_CALLS" | tr -d ' ')" == 5 ]]
 grep -q -- 'new ci-check --template dashboard' "$APPSTRUCT_TEST_CALLS"
-grep -q -- '/ci-check generate' "$APPSTRUCT_TEST_CALLS"
+grep -q -- '/ci-check check --deny-warnings' "$APPSTRUCT_TEST_CALLS"
+grep -q -- '/ci-check migrate dev --accept' "$APPSTRUCT_TEST_CALLS"
+grep -q -- '/ci-check build' "$APPSTRUCT_TEST_CALLS"
+grep -q -- '/ci-check deploy verify' "$APPSTRUCT_TEST_CALLS"
 if APPSTRUCT_TEMPLATE_CLI="$temporary_root/missing" bash "$workspace/scripts/run-template-build.sh"; then
   echo "missing prebuilt CLI was accepted" >&2
   exit 1

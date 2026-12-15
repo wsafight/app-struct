@@ -46,6 +46,18 @@ pub(super) fn definitions(ir: &AppIr) -> TokenStream {
         fn schedule_configs() -> &'static [ScheduleConfig] {
             &[#(#schedules,)* #report_schedule]
         }
+        static SCHEDULES: std::sync::LazyLock<std::collections::BTreeMap<&str, &ScheduleConfig>> =
+            std::sync::LazyLock::new(|| schedule_configs().iter().map(|config| (config.name, config)).collect());
+        static CALENDARS: std::sync::LazyLock<std::collections::BTreeMap<&str, Result<cron::Schedule, String>>> =
+            std::sync::LazyLock::new(|| schedule_configs().iter()
+                .filter(|config| config.interval_seconds.is_none())
+                .map(|config| {
+                    let parsed = format!("0 {} *", config.cron).parse::<cron::Schedule>()
+                        .map_err(|error| format!("invalid schedule `{}`: {error}", config.name));
+                    (config.name, parsed)
+                }).collect());
+        static SCHEDULE_NAMES: std::sync::LazyLock<serde_json::Value> =
+            std::sync::LazyLock::new(|| serde_json::json!(SCHEDULES.keys().collect::<Vec<_>>()));
     }
 }
 
@@ -58,11 +70,8 @@ pub(super) fn persistence() -> TokenStream {
             if let Some(seconds) = schedule.interval_seconds {
                 return Ok(now + chrono::Duration::seconds(seconds));
             }
-            let expression = format!("0 {} *", schedule.cron);
-            let parsed = <cron::Schedule as std::str::FromStr>::from_str(&expression)
-                .map_err(|error| JobError::InvalidInput(format!(
-                    "invalid schedule `{}`: {error}", schedule.name
-                )))?;
+            let parsed = CALENDARS[schedule.name].as_ref()
+                .map_err(|error| JobError::InvalidInput(error.clone()))?;
             parsed.after(&now).next().ok_or_else(|| JobError::InvalidInput(format!(
                 "schedule `{}` has no future occurrence", schedule.name
             )))
@@ -93,30 +102,24 @@ pub(super) fn persistence() -> TokenStream {
                     ],
                 )).await?;
             }
-            transaction.execute_unprepared(
-                "UPDATE \"_appstruct_job_schedules\" SET enabled = FALSE WHERE enabled"
-            ).await?;
-            for schedule in schedule_configs() {
-                transaction.execute(Sql::bind(
-                    "UPDATE \"_appstruct_job_schedules\" SET enabled = TRUE WHERE name = $1",
-                    [schedule.name.to_owned().into()],
-                )).await?;
-            }
+            transaction.execute(Sql::bind(
+                "UPDATE \"_appstruct_job_schedules\" SET enabled = FALSE WHERE enabled AND name NOT IN (SELECT jsonb_array_elements_text($1))",
+                [SCHEDULE_NAMES.clone().into()],
+            )).await?;
             transaction.commit().await?;
             Ok(())
         }
 
-        async fn schedule_due(database: &Database) -> Result<(), JobError> {
-            for schedule in schedule_configs() {
-                let transaction = database.begin().await?;
-                let row = transaction.fetch_optional(Sql::bind(
-                    "SELECT id, next_run_at, CURRENT_TIMESTAMP AS scheduler_now FROM \"_appstruct_job_schedules\" WHERE name = $1 AND enabled AND NOT paused AND next_run_at <= CURRENT_TIMESTAMP FOR UPDATE SKIP LOCKED LIMIT 1",
-                    [schedule.name.to_owned().into()],
-                )).await?;
-                let Some(row) = row else {
-                    transaction.commit().await?;
-                    continue;
-                };
+        async fn schedule_due(database: &Database, base_delay: Duration, max_delay: Duration) -> Result<Duration, JobError> {
+            if SCHEDULES.is_empty() { return Ok(max_delay); }
+            let transaction = database.begin().await?;
+            let rows = transaction.fetch_all(Sql::bind(
+                "SELECT id, name, next_run_at, CURRENT_TIMESTAMP AS scheduler_now FROM \"_appstruct_job_schedules\" WHERE enabled AND NOT paused AND next_run_at <= CURRENT_TIMESTAMP AND name IN (SELECT jsonb_array_elements_text($1)) ORDER BY next_run_at, id LIMIT 32 FOR UPDATE SKIP LOCKED",
+                [SCHEDULE_NAMES.clone().into()],
+            )).await?;
+            for row in rows {
+                let name: &str = row.try_get("name")?;
+                let schedule = SCHEDULES[name];
                 let schedule_id: uuid::Uuid = row.try_get("id")?;
                 let run_at: chrono::DateTime<chrono::Utc> = row.try_get("next_run_at")?;
                 let scheduler_now: chrono::DateTime<chrono::Utc> =
@@ -133,9 +136,16 @@ pub(super) fn persistence() -> TokenStream {
                         .map_err(|error| JobError::Serialization(error.to_string()))?,
                     Some(&idempotency), Some(run_at), None,
                 ).await?;
-                transaction.commit().await?;
             }
-            Ok(())
+            let next = transaction.fetch_optional(Sql::bind(
+                "SELECT next_run_at, clock_timestamp() AS scheduler_now FROM \"_appstruct_job_schedules\" WHERE enabled AND NOT paused AND name IN (SELECT jsonb_array_elements_text($1)) ORDER BY next_run_at LIMIT 1",
+                [SCHEDULE_NAMES.clone().into()],
+            )).await?;
+            transaction.commit().await?;
+            let Some(next) = next else { return Ok(max_delay) };
+            let now: chrono::DateTime<chrono::Utc> = next.try_get("scheduler_now")?;
+            let due: chrono::DateTime<chrono::Utc> = next.try_get("next_run_at")?;
+            Ok((due - now).to_std().unwrap_or_default().clamp(base_delay, max_delay))
         }
     }
 }

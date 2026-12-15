@@ -1,5 +1,14 @@
 use appstruct_ir::{AppIr, FileProviderIr, MailProviderIr};
 
+macro_rules! serde_dependencies {
+    () => {
+        concat!(
+            "serde = { version = \"=1.0.230\", features = [\"derive\"] }\n",
+            "serde_json = \"=1.0.154\"\n",
+        )
+    };
+}
+
 pub(super) fn cargo(ir: &AppIr) -> String {
     let mut manifest = concat!(
         "[package]\n",
@@ -24,8 +33,7 @@ pub(super) fn cargo(ir: &AppIr) -> String {
         "async-stream = \"=0.3.6\"\n",
         "futures-core = \"=0.3.34\"\n",
         "futures-util = \"=0.3.34\"\n",
-        "serde = { version = \"=1.0.229\", features = [\"derive\"] }\n",
-        "serde_json = \"=1.0.154\"\n",
+        serde_dependencies!(),
         "tokio = { version = \"=1.54.1\", features = [\"io-util\", \"macros\", \"net\", \"rt-multi-thread\", \"signal\", \"sync\", \"time\"] }\n",
         "tower-http = { version = \"=0.7.1\", features = [\"cors\", \"request-id\", \"set-header\", \"trace\"] }\n",
         "tracing = \"=0.1.44\"\n",
@@ -56,7 +64,7 @@ pub(super) fn cargo(ir: &AppIr) -> String {
         manifest.push_str("hmac = \"=0.13.0\"\n");
     }
     if ir.webhooks.enabled || ir.billing.enabled || ir.file.enabled {
-        manifest.push_str("sha2 = \"=0.11.2\"\n");
+        manifest.push_str("sha2 = \"=0.11.3\"\n");
     }
     if ir.file.enabled {
         manifest.push_str("infer = \"=0.22.0\"\n");
@@ -112,8 +120,7 @@ pub(super) fn runtime_cargo() -> &'static str {
         "appstruct-contracts = { path = \"../contracts\" }\n",
         "async-trait = \"=0.1.92\"\n",
         "base64 = \"=0.23.1\"\n",
-        "serde = { version = \"=1.0.229\", features = [\"derive\"] }\n",
-        "serde_json = \"=1.0.154\"\n",
+        serde_dependencies!(),
         "tokio = { version = \"=1.54.1\", features = [\"rt\", \"time\"] }\n",
         "url = \"=2.5.9\"\n",
         "uuid = { version = \"=1.29.3\", features = [\"serde\", \"v7\"] }\n",
@@ -132,9 +139,8 @@ pub(super) fn core_cargo() -> &'static str {
         "[dependencies]\n",
         "base64 = \"=0.23.1\"\n",
         "hex = \"=0.4.3\"\n",
-        "serde = { version = \"=1.0.229\", features = [\"derive\"] }\n",
-        "serde_json = \"=1.0.154\"\n",
-        "sha2 = \"=0.11.2\"\n",
+        serde_dependencies!(),
+        "sha2 = \"=0.11.3\"\n",
     )
 }
 

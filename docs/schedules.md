@@ -19,10 +19,12 @@ modules:
         kind: maintenance.cleanup
         payload: '{"scope":"expired"}'
       weekday-digest:
-        cron: "0 9 * * 1-5"
+        cron: "0 9 * * MON-FRI"
         queue: default
         kind: reports.weekday-digest
 ```
+
+Weekdays run from `1` (Sunday) to `7` (Saturday). Use names such as `SUN` or `MON-FRI`; `0` is not valid. Workers cache parsed calendars, claim up to 32 due schedules per transaction and use the next due time to adjust the polling interval.
 
 At startup, each backend reconciles the declared schedule set into
 `_appstruct_job_schedules`. Current definitions are inserted or re-enabled; changed interval

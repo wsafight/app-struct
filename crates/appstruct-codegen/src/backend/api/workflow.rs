@@ -70,7 +70,7 @@ pub(super) fn support(
                 || {
                     Ok(quote! {
                         #name => {
-                            if !value.is_null()
+                            if !serde_json::Value::is_null(&value)
                                 && !value.as_object().is_some_and(serde_json::Map::is_empty)
                             {
                                 return Err(ApiError::InvalidWorkflowInput(

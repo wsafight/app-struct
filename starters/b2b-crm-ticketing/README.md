@@ -12,6 +12,8 @@ Multi-tenant B2B CRM + Customer Support Ticketing starter built on the `appstruc
 - **Cross-Resource Operational Dashboard**: `GET /api/dashboard` aggregates `Deal` and `Ticket` charts.
 
 ## Quickstart
+Set `ESCALATION_WEBHOOK_URL` and `ESCALATION_WEBHOOK_SECRET` in your environment for the escalation service. The managed database uses Docker Compose.
+
 ```bash
 appstruct check
 appstruct build

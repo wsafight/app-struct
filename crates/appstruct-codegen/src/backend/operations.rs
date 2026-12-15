@@ -110,7 +110,7 @@ pub(super) fn source(ir: &AppIr) -> Result<String, CodegenError> {
     }
     let http_helper = has_http.then(http_helper_tokens);
     render(quote! {
-        use crate::{AppState, ApiError, entities, extensions::*};
+        use crate::{AppState, ApiError, extensions::*};
         use axum::Router;
 
         pub fn router() -> Router<AppState> { Router::new() #(#routes)* }
@@ -157,7 +157,7 @@ fn http_dispatch(
 fn http_helper_tokens() -> TokenStream {
     quote! {
         async fn invoke_http_operation<I, O>(
-            context: &RequestContext,
+            context: &RequestContext<'_>,
             operation: &str,
             kind: &str,
             url_env: &str,
@@ -177,7 +177,7 @@ fn http_helper_tokens() -> TokenStream {
             let envelope = serde_json::json!({
                 "operation": operation,
                 "kind": kind,
-                "tenant_id": context.tenant_id().map(|id| id.0.to_string()),
+                "tenant_id": context.tenant().map(|id| id.0.to_string()),
                 "actor": context.actor().map(|actor| serde_json::json!({
                     "id": actor.id.to_string(),
                     "roles": actor.roles,
@@ -209,7 +209,7 @@ fn http_helper_tokens() -> TokenStream {
                     .header("content-type", "application/json")
                     .header("x-appstruct-operation", operation)
                     .header("x-appstruct-kind", kind);
-                if let Some(tenant_id) = context.tenant_id() {
+                if let Some(tenant_id) = context.tenant() {
                     builder = builder.header("x-appstruct-tenant", tenant_id.0.to_string());
                 }
                 if let Some(actor) = context.actor() {

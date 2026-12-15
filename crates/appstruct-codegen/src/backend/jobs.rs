@@ -201,9 +201,9 @@ fn worker_source(poll_interval_ms: u64, lease_seconds: u64) -> proc_macro2::Toke
                 let observer = JobWorkerObserver { health };
                 let task = appstruct_runtime::SupervisedTaskHandle::spawn(
                     "appstruct/jobs", observer, move |receiver| async move {
-                    if let Err(error) = ensure_schedules(&workers[0].database).await {
-                        tracing::error!(%error, "job schedule registration failed");
-                    }
+                        let mut registered = ensure_schedules(&workers[0].database).await.map_err(|error| {
+                            tracing::error!(%error, "job schedule registration failed");
+                        }).is_ok();
                         let mut tasks = tokio::task::JoinSet::new();
                         for (index, worker) in workers.into_iter().enumerate() {
                             let mut lane_receiver = receiver.clone();
@@ -216,10 +216,16 @@ fn worker_source(poll_interval_ms: u64, lease_seconds: u64) -> proc_macro2::Toke
                                     if *lane_receiver.borrow() { break; }
                                     #gate_wait
                                     if index == 0 && tokio::time::Instant::now() >= next_schedule_check {
-                                        if let Err(error) = schedule_due(&worker.database).await {
-                                            tracing::error!(%error, "job schedule iteration failed");
+                                        if !registered {
+                                            registered = ensure_schedules(&worker.database).await.is_ok();
                                         }
-                                        next_schedule_check = tokio::time::Instant::now() + base_delay;
+                                        let delay = if registered {
+                                            schedule_due(&worker.database, base_delay, max_delay).await.unwrap_or_else(|error| {
+                                                tracing::error!(%error, "job schedule iteration failed");
+                                                base_delay
+                                            })
+                                        } else { max_delay };
+                                        next_schedule_check = tokio::time::Instant::now() + delay;
                                     }
                                     match worker.run_once().await {
                                         Ok(true) => {
@@ -229,7 +235,9 @@ fn worker_source(poll_interval_ms: u64, lease_seconds: u64) -> proc_macro2::Toke
                                         Ok(false) => {}
                                         Err(error) => tracing::error!(%error, "job worker iteration failed"),
                                     }
-                                    let sleep_for = idle_delay;
+                                    let sleep_for = if index == 0 && !SCHEDULES.is_empty() {
+                                        idle_delay.min(next_schedule_check.saturating_duration_since(tokio::time::Instant::now()))
+                                    } else { idle_delay };
                                     idle_delay = idle_delay.saturating_mul(2).min(max_delay);
                                     tokio::select! {
                                         () = tokio::time::sleep(sleep_for) => {}

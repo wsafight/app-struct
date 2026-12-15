@@ -163,7 +163,7 @@ fn is_valid_five_field_cron(value: &str) -> bool {
         && valid_cron_field(hour, 0, 23, false, parse_numeric)
         && valid_cron_field(dom, 1, 31, true, parse_numeric)
         && valid_cron_field(month, 1, 12, false, parse_month)
-        && valid_cron_field(dow, 0, 7, true, parse_weekday)
+        && valid_cron_field(dow, 1, 7, true, parse_weekday)
 }
 
 fn valid_cron_field(
@@ -185,7 +185,7 @@ fn valid_cron_field(
         }
         let (base, step) = match part.split_once('/') {
             Some((b, s)) => {
-                let Ok(step) = s.parse::<u32>() else {
+                let Some(step) = parse_numeric(s) else {
                     return false;
                 };
                 if step == 0 || step > max {
@@ -202,7 +202,10 @@ fn valid_cron_field(
             let (Some(start), Some(end)) = (parse_atom(start_s), parse_atom(end_s)) else {
                 return false;
             };
-            return start >= min && end <= max && start <= end;
+            return start >= min
+                && end <= max
+                && start <= end
+                && parse_numeric(start_s).is_some() == parse_numeric(end_s).is_some();
         }
         let Some(single) = parse_atom(base) else {
             return false;
@@ -210,8 +213,7 @@ fn valid_cron_field(
         if single < min || single > max {
             return false;
         }
-        // `cron` crate allows `N/step` (meaning from N through max by step) as well as plain `N`.
-        step.is_none() || single <= max
+        step.is_none() || parse_numeric(base).is_some()
     })
 }
 
@@ -250,9 +252,9 @@ fn parse_weekday(token: &str) -> Option<u32> {
     match token.to_ascii_uppercase().as_str() {
         "SUN" | "SUNDAY" => Some(1),
         "MON" | "MONDAY" => Some(2),
-        "TUE" | "TUESDAY" => Some(3),
+        "TUE" | "TUES" | "TUESDAY" => Some(3),
         "WED" | "WEDNESDAY" => Some(4),
-        "THU" | "THURSDAY" => Some(5),
+        "THU" | "THURS" | "THURSDAY" => Some(5),
         "FRI" | "FRIDAY" => Some(6),
         "SAT" | "SATURDAY" => Some(7),
         _ => None,
@@ -337,7 +339,7 @@ mod tests {
             "0,30 8-18/2 1,15 JAN-DEC MON,WED,FRI",
             "5 0 ? * SUN",
             "59 23 31 12 7",
-            "0 0 1 1 0",
+            "0 0 1 1 SUN",
         ] {
             assert!(is_valid_five_field_cron(valid), "expected valid: {valid}");
         }
@@ -352,6 +354,10 @@ mod tests {
             "* * 32 * *",
             "* * * 13 *",
             "* * * * 8",
+            "0 0 1 1 0",
+            "0 9 * * MON-5",
+            "0 9 * * MON/2",
+            "*/+2 * * * *",
             "*/0 * * * *",
             "5-2 * * * *",
             "? * * * *",

@@ -66,7 +66,8 @@ AppStruct ships a **built-in zero-dependency MCP stdio server** (`appstruct mcp`
 - `appstruct_access_preview` — Declarative CRUD, field, owner, and tenant access matrix
 - `appstruct_generate` — Atomic regeneration (or `--check` drift verification)
 - `appstruct_migrate_plan` — Schema diff, SQL preview, and migration lint
-- `appstruct_db_pull_preview` — Read-only PostgreSQL schema introspection preview
+- `appstruct_db_pull` — Read-only PostgreSQL schema introspection preview
+- `appstruct_access_matrix`, `appstruct_migrate_lint`, `appstruct_impact` — Review access, migration risks and generation impact
 
 ---
 
@@ -74,7 +75,7 @@ AppStruct ships a **built-in zero-dependency MCP stdio server** (`appstruct mcp`
 
 | Dependency | Version | Used for |
 | --- | --- | --- |
-| Rust | `>= 1.89` (Edition 2024, with `rustfmt` & `clippy`) | CLI and generated backend |
+| Rust | `>= 1.99` (Edition 2024, with `rustfmt` & `clippy`) | CLI and generated backend |
 | PostgreSQL | `16` / `17` recommended | Migrations and generated API |
 | Node.js | `>= 20.0.0` | Generated Web application |
 | pnpm | `>= 9.0.0` | Web dependency installation |

@@ -173,7 +173,7 @@ entities:
 
     let lib = artifact(&artifacts, "backend/src/lib.rs");
     assert!(lib.contains(".route(\"/api/dashboard\", get(dashboard_manifest))"));
-    assert!(lib.contains("if context.actor.is_none()"));
+    assert!(lib.contains("if context.actor().is_none()"));
     assert!(lib.contains("/api/tasks/aggregate"));
 
     let page = artifact(&artifacts, "web/src/dashboard/DashboardPage.tsx");

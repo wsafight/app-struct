@@ -3,7 +3,7 @@ use crate::support;
 use appstruct_codegen::{Artifact, plan};
 use appstruct_compiler::compile_project;
 use std::{fs, path::Path};
-use support::{assert_rustfmt, cargo_check};
+use support::{assert_rustfmt, cargo_test};
 
 #[test]
 fn jobs_contract_generates_a_compilable_backend() {
@@ -19,7 +19,47 @@ fn jobs_contract_generates_a_compilable_backend() {
 
     let manifest = temporary.path().join("generated/backend/Cargo.toml");
     assert_rustfmt(&manifest);
-    let checked = cargo_check(&manifest, false);
+    let cases = [
+        ("0 0 1 1 0", false),
+        ("0 0 1 1 SUN", true),
+        ("0 9 * * MON-FRI", true),
+        ("0 9 * * MON-5", false),
+        ("0 9 * * MON/2", false),
+        ("*/15 * * * *", true),
+        ("59 23 31 12 7", true),
+    ];
+    let spec = fs::read_to_string(fixture.join("appstruct.yaml")).unwrap();
+    fs::create_dir(temporary.path().join("spec")).unwrap();
+    for file in ["identity.yaml", "project.yaml"] {
+        fs::copy(
+            fixture.join("spec").join(file),
+            temporary.path().join("spec").join(file),
+        )
+        .unwrap();
+    }
+    for (expression, valid) in cases {
+        fs::write(
+            temporary.path().join("appstruct.yaml"),
+            spec.replace("*/15 * * * *", expression),
+        )
+        .unwrap();
+        assert_eq!(
+            compile_project(temporary.path()).is_ok(),
+            valid,
+            "{expression}"
+        );
+    }
+    let tests = temporary.path().join("generated/backend/tests");
+    fs::create_dir_all(&tests).unwrap();
+    fs::write(tests.join("cron_contract.rs"), format!(r#"
+        #[test]
+        fn calendars_match_compiler() {{
+            for (expression, valid) in {cases:?} {{
+                assert_eq!(format!("0 {{expression}} *").parse::<cron::Schedule>().is_ok(), valid, "{{expression}}");
+            }}
+        }}
+    "#)).unwrap();
+    let checked = cargo_test(&manifest, "cron_contract");
     assert!(
         checked.status.success(),
         "{}",
@@ -48,7 +88,9 @@ fn assert_backend_contracts(artifacts: &[Artifact]) {
     assert!(jobs.contains("maintenance.cleanup"));
     assert!(jobs.contains("schedule_due"));
     assert!(jobs.contains("SET enabled = FALSE WHERE enabled"));
-    assert!(jobs.contains("SET enabled = TRUE WHERE name = $1"));
+    assert!(jobs.contains("name NOT IN (SELECT jsonb_array_elements_text($1))"));
+    assert!(jobs.contains("ORDER BY next_run_at, id LIMIT 32 FOR UPDATE SKIP LOCKED"));
+    assert!(jobs.contains("CALENDARS[schedule.name]"));
     assert!(jobs.contains("cron::Schedule"));
     assert!(jobs.contains("next_schedule_run"));
     assert!(jobs.contains("CURRENT_TIMESTAMP AS scheduler_now"));

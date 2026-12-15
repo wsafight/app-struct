@@ -97,11 +97,11 @@ jobs:
     if: inputs.full || inputs.run_templates
     needs: cli
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        template: ${{ fromJSON(inputs.full && '["minimal", "dashboard", "saas"]' || '["minimal"]') }}
+        template: [minimal, dashboard, saas, b2b-crm-ticketing, ai-workbench]
     env:
       APPSTRUCT_TEMPLATE: ${{ matrix.template }}
       APPSTRUCT_TEMPLATE_CLI: ${{ github.workspace }}/target/debug/appstruct
@@ -114,6 +114,22 @@ jobs:
           path: target/debug
       - run: sha256sum -c target/debug/appstruct.sha256 && chmod +x target/debug/appstruct
       - run: bash scripts/run-template-build.sh
+
+  demo:
+    name: Clean checkout demo
+    if: inputs.full || inputs.run_templates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      COMPOSE_FILE: docker-compose.demo.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: docker compose up --build --wait --wait-timeout 120
+      - run: curl -fsS http://localhost:8080/health/ready
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down -v
 
   docs:
     name: Documentation

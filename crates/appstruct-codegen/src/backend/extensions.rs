@@ -171,7 +171,7 @@ pub(super) fn operation_type(
         OperationTypeIr::Entity { entity } => {
             let entity = find_entity(ir, &entity.0)?;
             let module = parse_ident(&module_name(entity))?;
-            Ok(quote! { entities::#module::Model })
+            Ok(quote! { crate::entities::#module::Model })
         }
         OperationTypeIr::ValueObject { value_object } => {
             let value = ir

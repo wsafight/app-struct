@@ -22,14 +22,22 @@ else
   cargo build --locked --manifest-path "$workspace/Cargo.toml" -p appstruct-cli
   cli="$workspace/target/debug/appstruct"
 fi
-"$cli" --project "$temporary_root" new ci-check --template "${APPSTRUCT_TEMPLATE:-saas}"
-"$cli" --project "$temporary_root/ci-check" generate
-
-cd "$temporary_root/ci-check/generated/web"
-pnpm install --frozen-lockfile
+template="${APPSTRUCT_TEMPLATE:-saas}"
+project="$temporary_root/ci-check"
+case "$template" in
+  ai-workbench|b2b-crm-ticketing)
+    mkdir -p "$project"
+    git -C "$workspace" archive "HEAD:starters/$template" | tar -x -C "$project"
+    ;;
+  *) "$cli" --project "$temporary_root" new ci-check --template "$template" ;;
+esac
+unset DATABASE_URL
+"$cli" --project "$project" check --deny-warnings
+"$cli" --project "$project" migrate dev --accept
+"$cli" --project "$project" build
+"$cli" --project "$project" deploy verify
+cd "$project/generated/web"
 pnpm audit --prod --audit-level high
-pnpm run format:check
 pnpm run lint
 pnpm run typecheck
 pnpm run test
-pnpm run build

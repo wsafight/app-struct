@@ -144,7 +144,7 @@ fn write_template(
     files: &[TemplateFile],
 ) -> io::Result<()> {
     fs::create_dir(root)?;
-    for file in files {
+    for file in COMMON_FILES.iter().chain(files) {
         let relative = Path::new(file.path);
         validate_relative_path(relative)?;
         let destination = root.join(relative);
@@ -197,7 +197,7 @@ fn template_files(template: ProjectTemplate) -> &'static [TemplateFile] {
     }
 }
 
-const MINIMAL_FILES: &[TemplateFile] = &[
+const COMMON_FILES: &[TemplateFile] = &[
     TemplateFile {
         path: "AGENTS.md",
         content: include_str!("../templates/common/AGENTS.md"),
@@ -242,6 +242,13 @@ const MINIMAL_FILES: &[TemplateFile] = &[
         path: "deploy/smoke.mjs",
         content: include_str!("../templates/common/deploy/smoke.mjs"),
     },
+    TemplateFile {
+        path: "rust-toolchain.toml",
+        content: include_str!("../templates/common/rust-toolchain.toml"),
+    },
+];
+
+const MINIMAL_FILES: &[TemplateFile] = &[
     TemplateFile {
         path: ".env.example",
         content: include_str!("../templates/minimal/env.example"),
@@ -255,60 +262,12 @@ const MINIMAL_FILES: &[TemplateFile] = &[
         content: include_str!("../templates/minimal/appstruct.yaml"),
     },
     TemplateFile {
-        path: "rust-toolchain.toml",
-        content: include_str!("../templates/common/rust-toolchain.toml"),
-    },
-    TemplateFile {
         path: "spec/main.yaml",
         content: include_str!("../templates/minimal/spec/main.yaml"),
     },
 ];
 
 const DASHBOARD_FILES: &[TemplateFile] = &[
-    TemplateFile {
-        path: "AGENTS.md",
-        content: include_str!("../templates/common/AGENTS.md"),
-    },
-    TemplateFile {
-        path: "app/web/setup.ts",
-        content: include_str!("../templates/common/web-setup.ts"),
-    },
-    TemplateFile {
-        path: "app/backend/Cargo.toml",
-        content: include_str!("../templates/common/app-backend.Cargo.toml"),
-    },
-    TemplateFile {
-        path: "app/backend/src/lib.rs",
-        content: include_str!("../templates/common/app-backend.lib.rs"),
-    },
-    TemplateFile {
-        path: ".gitignore",
-        content: include_str!("../templates/common/gitignore"),
-    },
-    TemplateFile {
-        path: ".dockerignore",
-        content: include_str!("../templates/common/.dockerignore"),
-    },
-    TemplateFile {
-        path: "Dockerfile",
-        content: include_str!("../templates/common/Dockerfile"),
-    },
-    TemplateFile {
-        path: "compose.production.yaml",
-        content: include_str!("../templates/common/compose.production.yaml"),
-    },
-    TemplateFile {
-        path: "deploy/web.Dockerfile",
-        content: include_str!("../templates/common/deploy/web.Dockerfile"),
-    },
-    TemplateFile {
-        path: "deploy/nginx.conf",
-        content: include_str!("../templates/common/deploy/nginx.conf"),
-    },
-    TemplateFile {
-        path: "deploy/smoke.mjs",
-        content: include_str!("../templates/common/deploy/smoke.mjs"),
-    },
     TemplateFile {
         path: ".env.example",
         content: include_str!("../templates/dashboard/env.example"),
@@ -326,10 +285,6 @@ const DASHBOARD_FILES: &[TemplateFile] = &[
         content: include_str!("../templates/dashboard/compose.yaml"),
     },
     TemplateFile {
-        path: "rust-toolchain.toml",
-        content: include_str!("../templates/common/rust-toolchain.toml"),
-    },
-    TemplateFile {
         path: "spec/identity.yaml",
         content: include_str!("../templates/dashboard/spec/identity.yaml"),
     },
@@ -340,50 +295,6 @@ const DASHBOARD_FILES: &[TemplateFile] = &[
 ];
 
 const SAAS_FILES: &[TemplateFile] = &[
-    TemplateFile {
-        path: "AGENTS.md",
-        content: include_str!("../templates/common/AGENTS.md"),
-    },
-    TemplateFile {
-        path: "app/web/setup.ts",
-        content: include_str!("../templates/common/web-setup.ts"),
-    },
-    TemplateFile {
-        path: "app/backend/Cargo.toml",
-        content: include_str!("../templates/common/app-backend.Cargo.toml"),
-    },
-    TemplateFile {
-        path: "app/backend/src/lib.rs",
-        content: include_str!("../templates/common/app-backend.lib.rs"),
-    },
-    TemplateFile {
-        path: ".gitignore",
-        content: include_str!("../templates/common/gitignore"),
-    },
-    TemplateFile {
-        path: ".dockerignore",
-        content: include_str!("../templates/common/.dockerignore"),
-    },
-    TemplateFile {
-        path: "Dockerfile",
-        content: include_str!("../templates/common/Dockerfile"),
-    },
-    TemplateFile {
-        path: "compose.production.yaml",
-        content: include_str!("../templates/common/compose.production.yaml"),
-    },
-    TemplateFile {
-        path: "deploy/web.Dockerfile",
-        content: include_str!("../templates/common/deploy/web.Dockerfile"),
-    },
-    TemplateFile {
-        path: "deploy/nginx.conf",
-        content: include_str!("../templates/common/deploy/nginx.conf"),
-    },
-    TemplateFile {
-        path: "deploy/smoke.mjs",
-        content: include_str!("../templates/common/deploy/smoke.mjs"),
-    },
     TemplateFile {
         path: ".env.example",
         content: include_str!("../templates/saas/env.example"),
@@ -399,10 +310,6 @@ const SAAS_FILES: &[TemplateFile] = &[
     TemplateFile {
         path: "compose.yaml",
         content: include_str!("../templates/saas/compose.yaml"),
-    },
-    TemplateFile {
-        path: "rust-toolchain.toml",
-        content: include_str!("../templates/common/rust-toolchain.toml"),
     },
     TemplateFile {
         path: "spec/identity.yaml",
@@ -423,8 +330,9 @@ pub(crate) fn delivery_files(template: &str) -> Option<Vec<(&'static str, &'stat
         _ => return None,
     };
     Some(
-        template_files(template)
+        COMMON_FILES
             .iter()
+            .chain(template_files(template))
             .filter(|file| {
                 matches!(
                     file.path,

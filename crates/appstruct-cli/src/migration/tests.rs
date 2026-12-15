@@ -164,6 +164,7 @@ fn apply_and_status_require_database_url() {
 
 #[test]
 fn change_labels_cover_every_schema_change_kind() {
+    use appstruct_migrate::SchemaChange;
     use appstruct_migrate::{
         ColumnSchema, ForeignKeySchema, IndexSchema, SeedSchema, TableSchema,
         UniqueConstraintSchema,

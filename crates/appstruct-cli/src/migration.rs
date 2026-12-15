@@ -1,6 +1,6 @@
 use appstruct_ir::DatabaseProvider;
 use appstruct_migrate::{
-    DatabaseSchema, LintSeverity, MigrationPlan, SCHEMA_VERSION, SchemaChange, diff, extract,
+    DatabaseSchema, LintSeverity, MigrationPlan, SCHEMA_VERSION, change_label, diff, extract,
     from_json, lint_plan, migration_sql, stamp_schema_checksum, to_json,
 };
 use clap::Subcommand;
@@ -360,40 +360,5 @@ fn render_plan(plan: &MigrationPlan) {
             planned.risk.schema,
             planned.risk.execution
         );
-    }
-}
-
-fn change_label(change: &SchemaChange) -> String {
-    match change {
-        SchemaChange::AddTable { table } => format!("add table `{}`", table.name),
-        SchemaChange::RemoveTable { table } => format!("remove table `{}`", table.name),
-        SchemaChange::RenameTable { before, after } => {
-            format!("rename table `{}` to `{}`", before.name, after.name)
-        }
-        SchemaChange::AddColumn { table, column } => {
-            format!("add column `{table}.{}`", column.name)
-        }
-        SchemaChange::RemoveColumn { table, column } => {
-            format!("remove column `{table}.{}`", column.name)
-        }
-        SchemaChange::AlterColumn { table, after, .. } => {
-            format!("alter column `{table}.{}`", after.name)
-        }
-        SchemaChange::AddUniqueConstraint { constraint } => {
-            format!("add unique constraint `{}`", constraint.id)
-        }
-        SchemaChange::RemoveUniqueConstraint { constraint } => {
-            format!("remove unique constraint `{}`", constraint.id)
-        }
-        SchemaChange::AddIndex { index } => format!("add index `{}`", index.id),
-        SchemaChange::RemoveIndex { index } => format!("remove index `{}`", index.id),
-        SchemaChange::AddSeed { seed } => format!("add seed `{}`", seed.id),
-        SchemaChange::RemoveSeed { seed } => format!("remove seed `{}`", seed.id),
-        SchemaChange::AddForeignKey { foreign_key } => {
-            format!("add foreign key `{}`", foreign_key.id)
-        }
-        SchemaChange::RemoveForeignKey { foreign_key } => {
-            format!("remove foreign key `{}`", foreign_key.id)
-        }
     }
 }

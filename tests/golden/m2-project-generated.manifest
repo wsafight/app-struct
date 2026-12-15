@@ -1,16 +1,16 @@
 # Generated tree manifest. Do not edit by hand.
 # Regenerate with: UPDATE_GOLDEN=1 cargo test -p appstruct-codegen --test generated_tree_golden
 # Format: <sha256>  <path>, sorted by path.
-96251dc3940d675de049c0f40183090eadcb4be24afdf7a141a5c0e105d0a836  backend/Cargo.toml
+1ffdc9cc0cf2f6d425fa2466a40d1679e4c0a63c90577e756b128d9259925c3e  backend/Cargo.toml
 a3272a3641bf00d08f1983bf16691758aa9b9843f4c5e9a0a564d96ac53e4679  backend/contracts/Cargo.toml
 4f9caefaea8562f851be3b811433139382b59004f3f9d4898ec38d2568b512b8  backend/contracts/src/lib.rs
-253864b6ecc9194803db925d5b2c6c6bb6862b5966212da27f2bfd0bc1560cf3  backend/core/Cargo.toml
+7f12901e04bf8d634e46627be6265c421fc7e32d42512c9ac449825a0fc89e3a  backend/core/Cargo.toml
 00be87d26a7873f68c0160d76e67a9b8cd0449b03d32c17f403d28a0b27ef20e  backend/core/src/hash.rs
 2805fee53bdc10de8ee63484b21a654931e9016e4699bf0c1d308b7f8ec4fa37  backend/core/src/lib.rs
 4da17f2e3ad5b51c39eb44c631244f36caa32ca9d93442de2512207a022017f8  backend/core/src/naming.rs
 e885149ded76a245d3cbdeb46bf61dc04b54e135c495df96e060045b354b9e48  backend/core/src/query.rs
 ca0d4361bcabe679ab572d9a7dc7fcc902279f9b7e1c2731264740a604857b17  backend/core/src/resource.rs
-72ff7435ce6775d149eabf2ab40ff589bb4ec4636a4bc3805e468f98701288fb  backend/runtime/Cargo.toml
+6ced7e66dca6d2b7774f618bd45552cb5e9098f0b2c925b94bef5389bd5a2f54  backend/runtime/Cargo.toml
 c73eb01c5e781dff19447e54b0750e9005fe6ed8a3e1eddabe60b46cb8df0ae5  backend/runtime/src/bigint.rs
 2600c9ebc72d9568b41149debbadcacbe25618394d230b1e7b22aee9ed65c2cb  backend/runtime/src/lib.rs
 bd1664f94d3109bbf94fa5c6e1a6512960530a7883d3ec6e7e2cd655c770ba7b  backend/runtime/src/lifecycle.rs

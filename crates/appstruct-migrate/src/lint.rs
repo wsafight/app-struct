@@ -64,8 +64,11 @@ pub fn lint_plan(plan: &MigrationPlan) -> Vec<MigrationLint> {
     issues
 }
 
-fn change_label(change: &SchemaChange) -> String {
+#[must_use]
+pub fn change_label(change: &SchemaChange) -> String {
     match change {
+        SchemaChange::EnableTenantRls { table } => format!("enable tenant RLS on `{table}`"),
+        SchemaChange::DisableTenantRls { table } => format!("disable tenant RLS on `{table}`"),
         SchemaChange::AddTable { table } => format!("add table `{}`", table.name),
         SchemaChange::RemoveTable { table } => format!("remove table `{}`", table.name),
         SchemaChange::RenameTable { before, after } => {

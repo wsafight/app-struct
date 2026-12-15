@@ -5,6 +5,48 @@ use std::{
 };
 
 #[test]
+fn starter_migrations_enforce_every_declared_tenant_policy() {
+    for (name, count) in [("ai-workbench", 3), ("b2b-crm-ticketing", 4)] {
+        let starter = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../starters")
+            .join(name);
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        for file in ["appstruct.yaml", "appstruct.lock"] {
+            fs::copy(starter.join(file), root.join(file)).unwrap();
+        }
+        fs::create_dir(root.join("spec")).unwrap();
+        for file in fs::read_dir(starter.join("spec")).unwrap() {
+            let file = file.unwrap();
+            fs::copy(file.path(), root.join("spec").join(file.file_name())).unwrap();
+        }
+        let output = Command::new(env!("CARGO_BIN_EXE_appstruct"))
+            .current_dir(root)
+            .env_remove("DATABASE_URL")
+            .args(["migrate", "dev", "--accept"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let snapshot = fs::read_to_string(root.join(".appstruct/schema.snapshot.json")).unwrap();
+        let schema = appstruct_migrate::from_json(&snapshot).unwrap();
+        let sql = fs::read_to_string(root.join("migrations/0001_appstruct.sql")).unwrap();
+        assert_eq!(schema.rls_tables.len(), count);
+        assert_eq!(
+            schema.rls_tables.len(),
+            sql.matches("CREATE POLICY").count()
+        );
+        for table in schema.rls_tables {
+            assert!(sql.contains(&format!("ALTER TABLE \"{table}\" FORCE ROW LEVEL SECURITY")));
+            assert!(sql.contains(&format!("CREATE POLICY \"rls_tenant_{table}\"")));
+        }
+    }
+}
+
+#[test]
 fn saas_product_demo_preserves_the_starter_and_extends_its_modules() {
     let temporary = tempfile::tempdir().unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_appstruct"))
