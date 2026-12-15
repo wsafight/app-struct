@@ -14,6 +14,60 @@ mod web_format;
 use timings::{GenerationTimings, render_success};
 use transaction::GenerationTransaction;
 
+pub(crate) fn refresh_labels(project: &Path) -> io::Result<bool> {
+    let root = project.join("generated");
+    let _transaction = GenerationTransaction::acquire(project)?;
+    let Ok(previous) = fs::read_to_string(root.join("ir/app-ir.json")) else {
+        return Ok(false);
+    };
+    let Ok(mut old) = appstruct_ir::from_json(&previous) else {
+        return Ok(false);
+    };
+    let Ok(current) = appstruct_compiler::compile_project(project) else {
+        return Ok(false);
+    };
+    if old == current {
+        return Ok(false);
+    }
+    for (prior, next) in old.entities.iter_mut().zip(&current.entities) {
+        prior.label.clone_from(&next.label);
+    }
+    if old != current {
+        return Ok(false);
+    }
+    let (_, artifacts) = plan_artifacts(project, &mut GenerationTimings::default())
+        .map_err(|_| io::Error::other("generation failed"))?;
+    let expected = ownership::expected_files(&artifacts)?;
+    ownership::validate_existing(&root, &expected)?;
+    let mut pending = Vec::new();
+    for (path, bytes) in &expected {
+        let file = root.join(path);
+        if fs::read(&file)? == *bytes {
+            continue;
+        }
+        if !matches!(
+            path.to_str(),
+            Some("ir/app-ir.json" | "web/src/generated/resources.ts" | ".appstruct-manifest.json")
+        ) {
+            return Ok(false);
+        }
+        if file.is_symlink() || !file.canonicalize()?.starts_with(root.canonicalize()?) {
+            return Err(io::Error::other("unsafe generated resource path"));
+        }
+        let temp = tempfile::NamedTempFile::new_in(file.parent().expect("generated file parent"))?;
+        std::io::Write::write_all(&mut temp.as_file(), bytes)?;
+        temp.as_file().sync_all()?;
+        pending.push((temp, file));
+    }
+    if appstruct_compiler::compile_project(project).ok().as_ref() != Some(&current) {
+        return Ok(false);
+    }
+    for (temp, file) in pending.into_iter().rev() {
+        temp.persist(file).map_err(|error| error.error)?;
+    }
+    Ok(true)
+}
+
 pub(crate) fn run(project: &Path, check: bool) -> ExitCode {
     run_with_output(project, check, true, false)
 }

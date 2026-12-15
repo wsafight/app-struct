@@ -249,6 +249,38 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires pnpm and the generated web formatter"]
+    fn label_refresh_matches_full_generation_and_rejects_access_changes() {
+        let project = crm();
+        let root = project.path();
+        assert_eq!(
+            crate::generation::run(root, false),
+            std::process::ExitCode::SUCCESS
+        );
+        let path = root.join("spec/support.yaml");
+        let source = fs::read_to_string(&path).unwrap();
+        fs::write(
+            &path,
+            source.replace("Support Tickets", "Incoming requests"),
+        )
+        .unwrap();
+        assert!(crate::generation::refresh_labels(root).unwrap());
+        assert_eq!(
+            crate::generation::run(root, true),
+            std::process::ExitCode::SUCCESS
+        );
+        fs::write(
+            path,
+            source.replace(
+                "access: { role: support_agent }",
+                "access: { authenticated: true }",
+            ),
+        )
+        .unwrap();
+        assert!(!crate::generation::refresh_labels(root).unwrap());
+    }
+
+    #[test]
     fn detects_access_changes_without_ddl_and_rejects_stale_plans() {
         let base = crm();
         let candidate = crm();

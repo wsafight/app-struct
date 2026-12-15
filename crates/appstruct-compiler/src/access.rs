@@ -150,7 +150,7 @@ fn lower_rule(
                     "AS3030",
                     format!("access rule references undeclared role `{role_name}`"),
                     rule.span.clone(),
-                ));
+                ).with_help(format!("Choose an explicitly declared role: {}. Confirm the access change before applying it.",auth.roles.join(", "))));
                 return None;
             }
             AccessRuleIr::Role {

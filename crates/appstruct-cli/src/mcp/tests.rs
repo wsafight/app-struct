@@ -23,6 +23,25 @@ fn roundtrip(lines: &[Value], default_project: Option<&Path>) -> Vec<Value> {
 }
 
 #[test]
+fn misspelled_role_has_an_explicit_candidate_and_no_implicit_grant() {
+    let project =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../starters/b2b-crm-ticketing");
+    let path = Path::new("spec/support.yaml");
+    let candidate = std::fs::read_to_string(project.join(path))
+        .unwrap()
+        .replace("support_agent", "support_agnet");
+    let diagnostics =
+        appstruct_compiler::compile_project_with_domain(&project, path, &candidate).unwrap_err();
+    assert!(diagnostics.iter().any(|item| {
+        item.code == "AS3030"
+            && item
+                .help
+                .as_deref()
+                .is_some_and(|help| help.contains("support_agent"))
+    }));
+}
+
+#[test]
 fn context_maps_business_actions_to_spec_locations() {
     let project =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../starters/b2b-crm-ticketing");

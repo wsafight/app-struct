@@ -168,7 +168,7 @@ impl<'project> DevSession<'project> {
 
     fn reload(&mut self, changes: ProjectChanges) {
         if changes.specification {
-            self.reload_specification();
+            self.reload_specification(!changes.backend);
         } else if changes.backend {
             self.reload_backend();
         } else if changes.web {
@@ -176,8 +176,20 @@ impl<'project> DevSession<'project> {
         }
     }
 
-    fn reload_specification(&mut self) {
+    fn reload_specification(&mut self, allow_labels: bool) {
         println!("[appstruct] App Spec inputs changed; regenerating");
+        if allow_labels
+            && ProjectEnvironment::load(self.project).is_ok_and(|env| env == self.environment)
+        {
+            match crate::generation::refresh_labels(self.project) {
+                Ok(true) => {
+                    println!("[appstruct] refreshed resource labels without restarting services");
+                    return;
+                }
+                Ok(false) => (),
+                Err(error) => eprintln!("[appstruct] label refresh failed; rebuilding: {error}"),
+            }
+        }
         let result = match self.refresh_environment() {
             Ok(()) => prepare(
                 self.project,
