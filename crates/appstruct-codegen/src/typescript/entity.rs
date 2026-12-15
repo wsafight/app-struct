@@ -15,6 +15,16 @@ pub(super) fn client(ir: &AppIr, entity: &EntityIr) -> String {
         String::new()
     };
     let workflow = entity.workflow.as_ref().map_or_else(String::new, |workflow| {
+        let arguments = workflow.transitions.iter().map(|transition| {
+            let name = &transition.name;
+            if let Some(input) = &transition.input {
+                let ty = &ir.value_objects.iter().find(|value| value.id == *input)
+                    .expect("validated workflow input").rust_name;
+                format!("[action: {name:?}, input: {ty}]")
+            } else {
+                format!("[action: {name:?}]")
+            }
+        }).collect::<Vec<_>>().join(" | ");
         let typed = workflow
             .transitions
             .iter()
@@ -41,7 +51,7 @@ pub(super) fn client(ir: &AppIr, entity: &EntityIr) -> String {
             })
             .collect::<String>();
         format!(
-            "  transitions: (id: string, options: RequestOptions = {{}}) => {{\n    const member = `{path}${{encodeURIComponent(id)}}`;\n    return request<WorkflowCapabilities>(`${{member}}/_transitions`, options, member);\n  }},\n  transition: (id: string, action: {model}WorkflowTransition, input: unknown = {{}}) => {{\n    const member = `{path}${{encodeURIComponent(id)}}`;\n    return request<{model}>(`${{member}}/_transitions/${{encodeURIComponent(action)}}`, {{ method: \"POST\", body: JSON.stringify(input) }}, member, true);\n  }},\n{typed}",
+            "  transitions: (id: string, options: RequestOptions = {{}}) => {{\n    const member = `{path}${{encodeURIComponent(id)}}`;\n    return request<WorkflowCapabilities>(`${{member}}/_transitions`, options, member);\n  }},\n  transition: (id: string, ...args: {arguments}) => {{\n    const [action, input = {{}}] = args;\n    const member = `{path}${{encodeURIComponent(id)}}`;\n    return request<{model}>(`${{member}}/_transitions/${{encodeURIComponent(action)}}`, {{ method: \"POST\", body: JSON.stringify(input) }}, member, true);\n  }},\n{typed}",
         )
     });
     format!(

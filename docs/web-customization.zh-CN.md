@@ -33,6 +33,10 @@ configureUI({
 
 原生日期时间控件最多显示和编辑毫秒；编辑已有记录时，未改动的时间保留原始微秒与 UTC 偏移。新输入或改动的时间按控件精度提交。
 
+`configureUI({ resources: { "app::Ticket": { columns: ["subject", "status"], sort: "-created_at", groups: { Resolution: ["close_reason"] } } } })` 设置默认列表字段、排序和详情分组。URL 与个人视图可覆盖默认值。列显示只改变布局，不替代字段读取权限。
+
+CRM 的 `app/web/AssignedTicketsPage.tsx` 用 `useResourceActor()` 取得应用登录者，按 `assignee_id` 查询，复用 `WorkflowActions` 表单、版本与刷新规则。这里的负责人是应用用户 UUID，与 PostgreSQL 角色无关。手写逻辑可先 `await ticketApi.transitions(id)` 获取当前能力与版本，再调用 `await ticketApi.transition(id, "close", { reason })`；方法参数从工作流输入生成。
+
 配置完成后运行：
 
 ```bash

@@ -114,6 +114,8 @@ fn workflow_is_published_to_openapi_typescript_and_web() {
     let client = artifact_text(&artifacts, "web/src/generated/client.ts");
     assert!(client.contains("export type OrderWorkflowTransition"));
     assert!(client.contains("reject: (id: string, input: RejectOrderInput)"));
+    assert!(client.contains("[action: \"reject\", input: RejectOrderInput]"));
+    assert!(!client.contains("action: OrderWorkflowTransition, input: unknown"));
     assert!(client.contains("member, true"));
     let resources = artifact_text(&artifacts, "web/src/generated/resources.ts");
     assert!(resources.contains("workflow: { field: \"status\""));

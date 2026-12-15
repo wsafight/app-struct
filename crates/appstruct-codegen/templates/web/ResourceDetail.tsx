@@ -1,4 +1,4 @@
-import { t } from "../ui";
+import { resourceLayout, t } from "../ui";
 import { useQueries } from "@tanstack/react-query";
 import { resourceQueryKeys } from "../query";
 import { ArrowLeft, Download, Edit3 } from "lucide-react";
@@ -35,6 +35,9 @@ export function ResourceDetail({
   const actor = useResourceActor();
   const controller = useResourceDetailController(resource, id);
   const record = controller.record;
+  const groups = Object.entries(resourceLayout(resource.id).groups ?? {});
+  const remaining = resource.fields.filter((field) => !groups.some(([, names]) => names.includes(field.name)));
+  if (remaining.length) groups.push(["", remaining.map((field) => field.name)]);
   const relations = useRelationRecords(
     resources,
     record ? [record] : [],
@@ -143,14 +146,18 @@ export function ResourceDetail({
       )}
       {record && (
         <>
-          <dl className="detail-grid">
-            {resource.fields
+          {groups.map(([label, names]) => {
+            const fields = names.flatMap((name) => resource.fields.filter((field) => field.name === name))
               .filter(
                 (field) =>
                   !isSemanticCompanion(field, resource.fields) &&
                   canAccessRule(field.readAccess ?? { mode: "public" }, actor),
-              )
-              .map((field) => (
+              );
+            if (!fields.length) return null;
+            return <section key={label}>
+            {label && <h2>{label}</h2>}
+            <dl className="detail-grid">
+            {fields.map((field) => (
                 <div key={field.name}>
                   <dt>{field.label}</dt>
                   <dd className={field.semantic ? "semantic-value" : undefined}>
@@ -189,7 +196,9 @@ export function ResourceDetail({
                   </dd>
                 </div>
               ))}
-          </dl>
+            </dl>
+            </section>;
+          })}
           {visible.length > 0 && (
             <section
               className="related-documents"

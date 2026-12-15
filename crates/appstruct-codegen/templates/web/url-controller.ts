@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { resourceLayout } from "./ui";
 import type { FilterExpression } from "./generated/client";
 import { useSearchParams, validateResourceSearch } from "./navigation";
 import {
@@ -15,7 +16,7 @@ export function parseResourceQuery(
 ) {
   const search = validateResourceSearch(Object.fromEntries(parameters));
   const pageSize = search.page_size ?? 25;
-  const sort = search.sort ?? "";
+  const sort = search.sort ?? resourceLayout(resource.id).sort ?? "";
   const trashMode = resource.softDelete && search.trash === "1";
   const page = search.page ?? 1;
   const filters = buildResourceFilterQuery(fields, parameters);

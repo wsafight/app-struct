@@ -1,5 +1,12 @@
 domain: support
 
+pages:
+  AssignedTickets:
+    label: Assigned to me
+    path: assigned
+    scope: workspace
+    component: AssignedTicketsPage
+
 value_objects:
   CloseTicketInput:
     fields:
@@ -37,6 +44,11 @@ entities:
         max_length: 200
         searchable: true
         sortable: true
+      assignee_id:
+        type: uuid
+        filterable: true
+        access:
+          write: { role: support_agent }
       priority:
         type: enum
         values: [low, normal, high, urgent]

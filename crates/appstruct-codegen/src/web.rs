@@ -285,7 +285,13 @@ fn tsconfig() -> &'static str {
     "noEmit": true,
     "jsx": "react-jsx",
     "types": ["@rsbuild/core/types"]
-    ,"paths": { "@appstruct/ui": ["./src/ui.tsx"] }
+    ,"paths": {
+      "@appstruct/ui": ["./src/ui.tsx"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"]
+    }
   },
   "include": ["src", "rsbuild.config.ts", "rstest.config.ts", "../../app/web"]
 }
@@ -314,7 +320,12 @@ export default defineConfig({
     define: publicVars,
   },
   resolve: {
-    alias: { "@appstruct/ui": resolve(import.meta.dirname, "src/ui.tsx") },
+    aliasStrategy: "prefer-alias",
+    alias: {
+      "@appstruct/ui": resolve(import.meta.dirname, "src/ui.tsx"),
+      react: resolve(import.meta.dirname, "node_modules/react"),
+      "react-dom": resolve(import.meta.dirname, "node_modules/react-dom"),
+    },
   },
   html: { template: "./index.html" },
   server: { host: "127.0.0.1", port: 5173 },

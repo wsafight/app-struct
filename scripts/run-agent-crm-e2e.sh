@@ -128,10 +128,11 @@ stage=browser
 if [[ "${APPSTRUCT_SKIP_BROWSER:-0}" == 1 ]]; then
   report not_run 'browser' 'API suite only'
 else
-  send 201 "$alpha" /api/tickets/ "{\"account_id\":\"$account\",\"subject\":\"Browser request\"}"
+  send 201 "$alpha" /api/tickets/ "{\"account_id\":\"$account\",\"subject\":\"Browser request\",\"assignee_id\":\"$actor\"}"
   browser_ticket="$(jq -er .id "$out")"
   send 200 "$alpha" "/api/tickets/$browser_ticket/_transitions/resolve" '{}'
   pnpm --dir "$project/generated/web" install --frozen-lockfile >&2
+  pnpm --dir "$project/generated/web" run typecheck >&2
   set -m
   PUBLIC_API_URL="$api" pnpm --dir "$project/generated/web" run dev --host 127.0.0.1 --port "$web_port" --strict-port >"$temporary_root/web.log" 2>&1 &
   web_pid=$!

@@ -7,6 +7,9 @@ test("support agents must enter a reason to close a resolved ticket", async ({ p
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("combobox", { name: "Current organization" }).selectOption({ label: "Alpha" });
   const ticket = process.env.CRM_TEST_TICKET;
+  await page.getByRole("link", { name: "Assigned to me" }).click();
+  await expect(page.getByRole("heading", {name: "Assigned to me (1)"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Close", exact: true})).toBeVisible();
   await page.goto(`/tickets/${ticket}`);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   const form = page.locator("form.workflow-input");

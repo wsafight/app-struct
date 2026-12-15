@@ -376,7 +376,9 @@ fn create_value(entity: &EntityIr, field: &FieldIr) -> Result<Option<TokenStream
             Some(GeneratedValueIr::Tenant) => quote! { context.require_tenant()? },
             None => field.default.as_ref().map_or_else(
                 || {
-                    if field.write_access.is_some() && !field.nullable {
+                    if field.write_access.is_some() && field.nullable {
+                        quote! { input.#name.flatten() }
+                    } else if field.write_access.is_some() {
                         let field_name = field.api_name.clone();
                         let message = format!("field `{}` is required", field.api_name);
                         quote! {

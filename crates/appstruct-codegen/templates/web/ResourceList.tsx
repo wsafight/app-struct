@@ -39,6 +39,7 @@ import { ResourceInsights } from "./resource-list/ResourceInsights";
 import { revisionMap } from "./resource-list/revisions";
 import { ResourceTable } from "./resource-list/ResourceTable";
 import { SavedViews } from "./resource-list/SavedViews";
+import { resourceLayout } from "../ui";
 import { useCsvTransfer } from "./resource-list/useCsvTransfer";
 import { CsvImportDialog } from "./resource-list/CsvImportDialog";
 import {
@@ -88,8 +89,8 @@ export function ResourceList({
     [actor, resource],
   );
   const visibleFields = useMemo(
-    () => resolveVisibleFields(listFields, searchParams.get("columns")),
-    [listFields, searchParams],
+    () => resolveVisibleFields(listFields, searchParams.get("columns") ?? resourceLayout(resource.id).columns?.join(",") ?? null),
+    [listFields, searchParams, resource.id],
   );
   const listCacheKey = listQueryKey(searchParams);
   const controller = useResourceListController(resource, {
