@@ -339,6 +339,15 @@ import { pluginReact } from "@rsbuild/plugin-react";
 const { publicVars } = loadEnv({ prefixes: ["PUBLIC_", "VITE_"] });
 const setup = resolve(import.meta.dirname, "../../app/web/setup.ts");
 
+export const moduleResolution = {
+  aliasStrategy: "prefer-alias" as const,
+  alias: {
+    "@appstruct/ui": resolve(import.meta.dirname, "src/ui.tsx"),
+    react: resolve(import.meta.dirname, "node_modules/react"),
+    "react-dom": resolve(import.meta.dirname, "node_modules/react-dom"),
+  },
+};
+
 export default defineConfig({
   plugins: [pluginReact()],
   source: {
@@ -351,14 +360,7 @@ export default defineConfig({
     },
     define: publicVars,
   },
-  resolve: {
-    aliasStrategy: "prefer-alias",
-    alias: {
-      "@appstruct/ui": resolve(import.meta.dirname, "src/ui.tsx"),
-      react: resolve(import.meta.dirname, "node_modules/react"),
-      "react-dom": resolve(import.meta.dirname, "node_modules/react-dom"),
-    },
-  },
+  resolve: moduleResolution,
   html: { template: "./index.html" },
   server: { host: "127.0.0.1", port: 5173 },
 });
@@ -368,8 +370,10 @@ export default defineConfig({
 fn rstest_config() -> &'static str {
     r#"import { defineConfig } from "@rstest/core";
 import { pluginReact } from "@rsbuild/plugin-react";
+import { moduleResolution } from "./rsbuild.config";
 
 export default defineConfig({
+  resolve: moduleResolution,
   plugins: [pluginReact()],
   testEnvironment: "happy-dom",
 });

@@ -111,6 +111,10 @@ entities:
           assign: { close_reason: reason }
           access: { role: support_agent }
     charts:
+      urgent_open:
+        label: Urgent open tickets
+        type: kpi
+        measure: count
       tickets_by_priority:
         label: Tickets by Priority
         type: donut

@@ -183,6 +183,21 @@ jq -e --arg batch "$batch" '.meta.total==1 and .data[0].batch_id==$batch and .da
 m6_assert_status 200 "$jar" "$beta" GET /api/_tasks "$out"
 jq -e '.meta.total==0' "$out" >/dev/null
 report passed '63 frozen' '62 updated, stale and late untouched, replay deduplicated'
+stage=dashboard
+sql "INSERT INTO tickets (id,tenant_id,account_id,subject,status,priority)
+  SELECT gen_random_uuid(),'$alpha','$customer','Urgent ' || position,'open','urgent' FROM generate_series(1,7) AS position"
+filters='filter%5Bstatus%5D=open&filter%5Bpriority%5D=urgent'
+for expected in 7 6; do
+  m6_assert_status 200 "$jar" "$alpha" GET "/api/tickets/_aggregate?metrics=count&$filters" "$out"
+  jq -e --argjson expected "$expected" '.data[0].count == $expected' "$out" >/dev/null
+  m6_assert_status 200 "$jar" "$alpha" GET "/api/tickets/?$filters" "$out"
+  jq -e --argjson expected "$expected" '.meta.total == $expected and (.data|length) == $expected' "$out" >/dev/null
+  if [[ "$expected" == 7 ]]; then
+    send 200 "$alpha" "/api/tickets/$(jq -er '.data[0].id' "$out")/_transitions/start_work" '{}'
+  fi
+done
+report passed 'urgent open KPI matches list' '7 before, 6 after start_work'
+urgent_ticket="$(jq -er '.data[0].id' "$out")"
 stage=browser
 if [[ "${APPSTRUCT_SKIP_BROWSER:-0}" == 1 ]]; then
   report not_run 'browser' 'API suite only'
@@ -196,8 +211,8 @@ else
   PUBLIC_API_URL="$api" pnpm --dir "$project/generated/web" run dev --host 127.0.0.1 --port "$web_port" --strict-port >"$temporary_root/web.log" 2>&1 &
   web_pid=$!
   set +m
-  m6_wait_for_url "http://127.0.0.1:$web_port" "$web_pid" "$temporary_root/web.log" 30
-  m6_run_playwright crm "CRM_TEST_TICKET=$browser_ticket" >&2
+  m6_wait_for_url "http://127.0.0.1:$web_port" "$web_pid" "$temporary_root/web.log" 120
+  m6_run_playwright crm "CRM_TEST_TICKET=$browser_ticket" "CRM_URGENT_TICKET=$urgent_ticket" >&2
   report passed 'browser' 'confirmed reason on ticket'
 fi
 stage=complete

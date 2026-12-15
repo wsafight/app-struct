@@ -1,6 +1,8 @@
 import { resourceLayout, t } from "../ui";
 import { useQueries } from "@tanstack/react-query";
 import { resourceQueryKeys } from "../query";
+import { useRealtimeResource } from "../realtime/useRealtimeResource";
+import { filterParameters } from "./resource-list/report-query";
 import { ArrowLeft, Download, Edit3 } from "lucide-react";
 import { AsyncState } from "../components/AsyncState";
 import { useResourceDetailController } from "../controller";
@@ -79,17 +81,16 @@ export function ResourceDetail({
               label: initial, filters: { ...filters, [status.name]: initial },
             });
             return views.map(({label, filters}) => {
-              const params = new URLSearchParams();
-              for (const [name, value] of Object.entries(filters))
-                params.set(`filter[${name}]`, value);
+              const params = filterParameters(filters);
               return { candidate, filters, label, to: `/${candidate.slug}?${params}` };
             });
           });
       })
     : [];
+  useRealtimeResource(relatedResources.map(({candidate}) => candidate));
   const totals = useQueries({
     queries: relatedResources.map(({candidate, filters, to}) => ({
-      queryKey: [...resourceQueryKeys.lists(candidate.id), "related", to],
+      queryKey: [...resourceQueryKeys.lists(candidate.id), "related", to, actor?.id, actor?.roles],
       queryFn: async ({signal}: {signal: AbortSignal}) =>
         (await candidate.api.list({ filters, fields: [candidate.primaryKey], page_size: 1 }, {signal})).meta.total,
       staleTime: 0,

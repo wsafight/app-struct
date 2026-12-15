@@ -104,6 +104,7 @@ pub(crate) struct SurfaceDashboardWidget {
     pub title: Option<Located<String>>,
     pub entity: Located<String>,
     pub chart: Located<String>,
+    pub filters: BTreeMap<String, Located<String>>,
     pub span: u8,
 }
 

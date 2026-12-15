@@ -118,12 +118,7 @@ export function ResourceList({
   useEffect(() => {
     setRowSelection({});
   }, [controller.dataUpdatedAt]);
-  useRealtimeResource({
-    enabled: controller.canList,
-    resourceId: resource.id,
-    resourceSlug: resource.slug,
-    eventPrefix: resource.eventPrefix,
-  });
+  useRealtimeResource(controller.canList ? [resource] : []);
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();

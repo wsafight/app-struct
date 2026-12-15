@@ -280,7 +280,8 @@ fn dashboard_route_source(ir: &AppIr) -> (TokenStream, TokenStream) {
                 "resource": entity.table_name,
                 "chart": widget.chart,
                 "span": widget.span,
-                "endpoint": format!("/api/{}/aggregate", entity.table_name),
+                "filters": widget.filters,
+                "endpoint": format!("/api/{}/_aggregate", entity.table_name),
             }))
         })
         .collect::<Vec<_>>();

@@ -13,6 +13,7 @@ pub(super) fn extend_artifacts(ir: &AppIr, artifacts: &mut Vec<Artifact>) {
                 "title": widget.title,
                 "entityId": widget.entity.0,
                 "chart": widget.chart,
+                "filters": widget.filters,
                 "span": widget.span,
             })).collect::<Vec<_>>(),
         });

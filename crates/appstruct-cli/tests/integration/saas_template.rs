@@ -6,7 +6,7 @@ use std::{
 
 #[test]
 fn starter_migrations_enforce_every_declared_tenant_policy() {
-    for (name, count) in [("ai-workbench", 3), ("b2b-crm-ticketing", 4)] {
+    for (name, count) in [("ai-workbench", 3), ("b2b-crm-ticketing", 5)] {
         let starter = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../starters")
             .join(name);

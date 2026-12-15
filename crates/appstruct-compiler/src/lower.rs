@@ -623,7 +623,25 @@ fn lower_dashboard(
             ));
             continue;
         }
+        let mut filters = std::collections::BTreeMap::new();
+        for (name, value) in &widget.filters {
+            let field = entity.fields.iter().find(|field| {
+                field.rust_name == *name && field.capabilities.filterable && field.mask.is_none()
+            });
+            if value.value.is_empty() || field.is_none_or(|field| {
+                matches!(&field.ty, FieldTypeIr::Enum { values } if !values.contains(&value.value))
+            }) {
+                diagnostics.push(Diagnostic::error(
+                    "AS2055",
+                    format!("invalid filter `{name}` on dashboard widget `{}`", widget.id.value),
+                    value.span.clone(),
+                ).with_help("use a filterable unmasked field and a valid nonempty value"));
+                continue;
+            }
+            filters.insert(name.clone(), value.value.clone());
+        }
         widgets.push(appstruct_ir::DashboardWidgetIr {
+            filters,
             id: widget.id.value.clone(),
             title: widget.title.as_ref().map(|t| t.value.clone()),
             entity: entity.id.clone(),
