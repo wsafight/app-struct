@@ -18,7 +18,7 @@ pub(super) fn export(_entity: &EntityIr, context: &BulkContext<'_>) -> TokenStre
             }
             let context = state.context(&headers).await?;
             if !state.extensions.#policy().can_list(&context).await? { return Err(access_denied(&context)); }
-            let select = filtered_select(&context, &query)?;
+            let select = filtered_select(&state, &context, &query).await?;
             let fields = selected_fields(&context, query.fields.as_deref())?;
             let order = crate::database::resource_order::<#module::Model>(query.sort.as_deref(), |field| field_read_allowed(&context, field))?;
             let transaction = state.database.begin().await?;

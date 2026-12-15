@@ -55,8 +55,6 @@ export function useResourceUrlController(resource: ResourceDefinition) {
         else next.delete(name);
         if (name !== "page") {
           next.delete("page");
-          next.delete("cursor");
-          next.delete("direction");
         }
         return next;
       },
@@ -81,8 +79,6 @@ export function useResourceUrlController(resource: ResourceDefinition) {
         });
         if (resetPagination) {
           next.delete("page");
-          next.delete("cursor");
-          next.delete("direction");
         }
         return next;
       });
@@ -108,12 +104,16 @@ export function buildResourceFilterQuery(
 ) {
   return {
     where: parseFilterExpression(searchParams.get("where")),
-    filters: Object.fromEntries(
-      fields.map((field) => [
+    filters: Object.fromEntries([
+      ...Array.from(searchParams).flatMap(([key, value]) => {
+        const match = /^filter\[(related\.\w+\.\w+(?:\.\w+)?)\]$/.exec(key);
+        return match ? [[match[1], value]] : [];
+      }),
+      ...fields.map((field) => [
         field.name,
         searchParams.get(`filter[${field.name}]`) ?? "",
       ]),
-    ),
+    ]),
     range_filters: Object.fromEntries(
       fields.filter(supportsRange).map((field) => [
         field.name,

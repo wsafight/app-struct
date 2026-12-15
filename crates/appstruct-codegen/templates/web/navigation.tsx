@@ -209,7 +209,7 @@ export function validateResourceSearch(
   }
   for (const [key, value] of Object.entries(search)) {
     if (
-      /^filter\[\w+(?:\.\w+)?\](?:\[(?:gte|lte)\])?$/.test(key) &&
+      /^filter\[(?:\w+(?:\.\w+)?|related\.\w+\.\w+(?:\.\w+)?)\](?:\[(?:gte|lte)\])?$/.test(key) &&
       typeof value === "string" &&
       value
     )

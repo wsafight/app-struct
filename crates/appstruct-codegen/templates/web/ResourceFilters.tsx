@@ -19,6 +19,7 @@ export { buildResourceFilterQuery, supportsRange } from "../url-controller";
 import { recordLabel } from "../relations";
 import { useRelationOptions } from "../relation-options";
 import type { FieldDefinition, ResourceDefinition } from "../resource";
+import { canAccessRule, useResourceActor } from "../resource";
 
 interface ResourceFiltersProps {
   resource?: ResourceDefinition;
@@ -37,8 +38,53 @@ export function ResourceFilters({
   updateParam,
   updateParams,
 }: ResourceFiltersProps) {
+  const actor = useResourceActor();
+  const readable = (field: FieldDefinition) => field.filterable &&
+    canAccessRule(field.readAccess ?? {mode: "public"}, actor);
   return (
     <>
+      {resource && updateParams && resources.flatMap((child) => {
+        if (!canAccessRule(child.access.list, actor)) return [];
+        return child.fields.filter((field) => field.relation === resource.id && readable(field)).map((field) => {
+          const path = `related.${child.name}.${field.name}`;
+          const key = `filter[${path}]`;
+          const mode = searchParams.get(key) ?? "";
+          const conditions = child.fields.filter((item) => readable(item) && ["enum", "datetime"].includes(item.kind));
+          return <div key={path} className="row-actions">
+            <label className="filter-control">{child.label} ({field.label})
+              <select value={mode} onChange={(event) => {
+                const value = event.target.value;
+                const next: Record<string, string | undefined> = { [key]: value || undefined };
+                if (!value) for (const name of searchParams.keys())
+                  if (name.startsWith(`filter[${path}.`)) next[name] = undefined;
+                updateParams(next);
+              }}>
+                <option value="">{t("All")}</option>
+                <option value="exists">{t("Has matching records")}</option>
+                <option value="none">{t("No matching records")}</option>
+              </select>
+            </label>
+            {mode && conditions.map((item) => {
+              const name = `filter[${path}.${item.name}]`;
+              return <label key={name} className="filter-control">{child.label}: {item.label}
+                <select value={searchParams.get(name) ?? ""} onChange={(event) => updateParam(name, event.target.value)}>
+                  <option value="">{t("All")}</option>
+                  {item.kind === "datetime" ? <option value="last_168h">{t("Last 7 days")}</option> :
+                    item.values?.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>;
+            })}
+          </div>;
+        });
+      })}
+      {fields.filter((field) => field.kind === "datetime").map((field) => {
+        const key = `filter[${field.name}]`;
+        return <label key={key} className="filter-control">
+          <input type="checkbox" checked={searchParams.get(key) === "last_168h"}
+            onChange={(event) => updateParam(key, event.target.checked ? "last_168h" : undefined)} />
+          {field.label}: {t("Last 7 days")}
+        </label>;
+      })}
       {fields.map((field) => (
         <FilterControl
           key={field.name}

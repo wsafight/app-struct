@@ -96,6 +96,7 @@ pub(super) fn source(_ir: &AppIr, entity: &EntityIr) -> Result<String, CodegenEr
             pub fn is_not_null(self) -> sea_query::SimpleExpr { self.expression().is_not_null() }
             pub fn is_in(self, values: impl IntoIterator<Item = impl Into<sea_query::Value>>) -> sea_query::SimpleExpr { self.expression().is_in(values) }
             pub fn in_subquery(self, query: sea_query::SelectStatement) -> sea_query::SimpleExpr { self.expression().in_subquery(query) }
+            pub fn not_in_subquery(self, query: sea_query::SelectStatement) -> sea_query::SimpleExpr { self.expression().not_in_subquery(query) }
             pub fn like(self, value: sea_query::LikeExpr) -> sea_query::SimpleExpr { self.expression().like(value) }
         }
         impl From<Column> for sea_query::SimpleExpr {

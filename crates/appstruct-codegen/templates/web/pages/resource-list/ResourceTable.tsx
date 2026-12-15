@@ -28,6 +28,7 @@ const resourceColumnHelper = createColumnHelper<
 >();
 
 interface ResourceTableProps {
+  detailSearch?: string;
   resources: ResourceDefinition[];
   resource: ResourceDefinition;
   actor: AccessActor | null;
@@ -56,6 +57,7 @@ interface ResourceTableProps {
 }
 
 export function ResourceTable({
+  detailSearch = "",
   resources,
   resource,
   actor,
@@ -179,7 +181,7 @@ export function ResourceTable({
             {canRead && (
               <Link
                 className="icon-button"
-                to={`/${resource.slug}/${encodeURIComponent(id)}`}
+                to={`/${resource.slug}/${encodeURIComponent(id)}${detailSearch ? `?${detailSearch}` : ""}`}
                 title={t("View")}
                 aria-label={t("View")}
               >

@@ -58,6 +58,7 @@ entities:
       created_at:
         type: datetime
         generated: now
+        filterable: true
         sortable: true
     workflow:
       field: status

@@ -5,7 +5,7 @@ import { ArrowLeft, Download, Edit3 } from "lucide-react";
 import { AsyncState } from "../components/AsyncState";
 import { useResourceDetailController } from "../controller";
 import { fileFieldApi } from "../generated/client";
-import { Link, useParams } from "../navigation";
+import { Link, useParams, useSearchParams } from "../navigation";
 import { RelationValue, recordLabel, useRelationRecords } from "../relations";
 import type { ResourceDefinition } from "../resource";
 import type { AppStructRegistry } from "../generated/registry";
@@ -31,6 +31,7 @@ export function ResourceDetail({
   registry?: AppStructRegistry;
 }) {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const actor = useResourceActor();
   const controller = useResourceDetailController(resource, id);
   const record = controller.record;
@@ -62,7 +63,16 @@ export function ResourceDetail({
             const initial = candidate.workflow?.initial;
             const filters: Record<string, string> = { [field.name]: id };
             const views = [{ label: field.label, filters }];
-            if (status && initial) views.push({
+            const path = `related.${candidate.name}.${field.name}`;
+            if (searchParams.has(`filter[${path}]`)) {
+              const matching = { ...filters };
+              for (const item of candidate.fields) {
+                const value = searchParams.get(`filter[${path}.${item.name}]`);
+                if (value && item.name !== field.name && item.filterable) matching[item.name] = value;
+              }
+              if (Object.keys(matching).length > 1) views.push({ label: t("Matching"), filters: matching });
+            }
+            if (status && initial && !views.some((view) => view.filters[status.name] === initial && Object.keys(view.filters).length === 2)) views.push({
               label: initial, filters: { ...filters, [status.name]: initial },
             });
             return views.map(({label, filters}) => {

@@ -40,13 +40,26 @@ pub(super) fn filter_rules(
         let exact_key = LitStr::new(&format!("filter[{}]", field.rust_name), Span::call_site());
         let value = parsed_value(field, &quote! { raw });
         let predicate = quote! { crate::database::sift_condition(#module::ModelFields::#sift_field, value, sift_query::Operator::Eq)? };
+        let exact = if matches!(field.ty, FieldTypeIr::Datetime) {
+            let column = column_ident(field)?;
+            quote! {
+                if raw == "last_168h" {
+                    select = select.filter(#module::Column::#column.gte(request_time - chrono::Duration::hours(168)))
+                        .filter(#module::Column::#column.lte(request_time));
+                } else {
+                    let value = #value;
+                    select = select.filter(#predicate);
+                }
+            }
+        } else {
+            quote! { let value = #value; select = select.filter(#predicate); }
+        };
         rules.push(quote! {
             if let Some(raw) = query.filters.get(#exact_key) {
                 if !field_read_allowed(&context, #field_name) {
                     return Err(access_denied(&context));
                 }
-                let value = #value;
-                select = select.filter(#predicate);
+                #exact
             }
         });
         if supports_range(&field.ty) {

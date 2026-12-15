@@ -145,7 +145,7 @@ fn aggregate_handler(tokens: &AggregateHandlerTokens<'_>) -> TokenStream {
             }
             let mut selected_metrics = BTreeSet::new();
             let resource_query = ListQuery { q: query.q.clone(), expression: query.expression.clone(), filters: query.filters.clone(), ..Default::default() };
-            let mut select = filtered_select(&context, &resource_query)?.select_only();
+            let mut select = filtered_select(&state, &context, &resource_query).await?.select_only();
             for metric in &metrics {
                 if !selected_metrics.insert(*metric) {
                     return Err(ApiError::InvalidQuery(format!("duplicate aggregate metric `{metric}`")));

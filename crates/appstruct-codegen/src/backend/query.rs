@@ -3,6 +3,7 @@ pub(super) mod facets;
 pub(super) mod filters;
 pub(super) mod helpers;
 mod relation;
+mod reverse;
 use super::access;
 use crate::CodegenError;
 use appstruct_ir::{AppIr, EntityIr};
@@ -25,6 +26,7 @@ pub(super) fn list_support(
     let relation_filters = relation::filter_rules(ir, entity, module)?;
     let mut keys = filter_keys(entity);
     keys.extend(relation::filter_keys(ir, entity)?);
+    let reverse_filters = reverse::rules(ir, entity, module, &mut keys)?;
     let validation = filter_validation(&keys);
     let search = search_rule(entity, module)?;
     let scope = access::scope(entity, module, &entity.access.list)?;
@@ -38,12 +40,16 @@ pub(super) fn list_support(
         use sea_query::Condition;
         use crate::database::DatabaseExecutor as _;
 
-        fn filtered_select(context: &RequestContext, query: &ListQuery) -> Result<crate::database::Select<#module::Model>, ApiError> {
+        async fn filtered_select(state: &AppState, context: &RequestContext<'_>, query: &ListQuery) -> Result<crate::database::Select<#module::Model>, ApiError> {
+            let _ = state;
+            let request_time = chrono::Utc::now();
+            let _ = request_time;
             #validation
             let mut select = #module::select();
             #scope
             #(#filters)*
             #(#relation_filters)*
+            #(#reverse_filters)*
             #search
             if let Some(raw) = query.expression.as_deref() {
                 let expression = appstruct_runtime::FilterExpression::parse(raw).map_err(ApiError::InvalidQuery)?;
@@ -82,7 +88,7 @@ pub(super) fn list_support(
             let context = RequestContext::transaction_with_file(
                 &snapshot, &state.mail, &state.file, &state.realtime, context.shared_actor(), context.tenant(),
             );
-            let select = filtered_select(&context, &query)?;
+            let select = filtered_select(&state, &context, &query).await?;
             let fields = selected_fields(&context, query.fields.as_deref())?;
             let order = crate::database::resource_order::<#module::Model>(query.sort.as_deref(), |name| field_read_allowed(&context, name))?;
             if query.cursor.is_some() || query.limit.is_some() || query.direction.is_some() || query.count.is_some() {

@@ -45,7 +45,7 @@ pub(in crate::backend) fn support(
                 return Err(ApiError::InvalidQuery("facets require 1 to 5 fields and limit between 1 and 20".to_owned()));
             }
             let filters = ListQuery { q: query.q, expression: query.expression, filters: query.filters, ..Default::default() };
-            let select = filtered_select(&context, &filters)?;
+            let select = filtered_select(&state, &context, &filters).await?;
             let transaction = state.database.begin().await?;
             transaction.execute_unprepared("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY").await?;
             state.apply_tenant_context(&transaction, context.tenant()).await?;

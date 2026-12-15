@@ -388,6 +388,7 @@ export function ResourceList({
         </div>
       )}
       <ResourceTable
+          detailSearch={new URLSearchParams(Array.from(searchParams).filter(([key]) => key.startsWith("filter[related."))).toString()}
         resources={resources}
         resource={resource}
         actor={actor}

@@ -97,6 +97,33 @@ for tenant in "$alpha" "$beta"; do
   [[ "$actual" == "$expected" ]]
   report passed "$expected" "$actual"
 done
+stage=reverse
+for name in Three One Split; do
+  send 201 "$alpha" /api/accounts/ "{\"name\":\"$name\"}"
+  customer="$(jq -er .id "$out")"
+  count=1
+  if [[ "$name" == Three ]]; then count=3; fi
+  sql "INSERT INTO tickets (id,tenant_id,account_id,subject,status,created_at)
+    SELECT gen_random_uuid(),'$alpha','$customer','sample','open',now() - CASE WHEN '$name'='Split' THEN interval '8 days' ELSE interval '1 hour' END FROM generate_series(1,$count)"
+done
+sql "INSERT INTO tickets (id,tenant_id,account_id,subject,status) VALUES (gen_random_uuid(),'$alpha','$customer','other','closed')"
+related='filter%5Brelated.Ticket.account_id'
+for mode in exists none; do
+  m6_assert_status 200 "$jar" "$alpha" GET "/api/accounts/?$related%5D=$mode&$related.status%5D=open&$related.created_at%5D=last_168h" "$out"
+  expected='["One","Three"]'
+  if [[ "$mode" == none ]]; then expected='["North","Split"]'; fi
+  jq -e --argjson expected "$expected" '.meta.total == 2 and ([.data[].name] | sort) == $expected' "$out" >/dev/null
+  if [[ "$mode" == exists ]]; then
+    for name in Three One; do
+      customer="$(jq -er --arg name "$name" '.data[] | select(.name==$name).id' "$out")"
+      count=1
+      if [[ "$name" == Three ]]; then count=3; fi
+      m6_assert_status 200 "$jar" "$alpha" GET "/api/tickets/?filter%5Baccount_id%5D=$customer&filter%5Bstatus%5D=open&filter%5Bcreated_at%5D=last_168h" "$out.children"
+      jq -e --argjson count "$count" '.meta.total == $count' "$out.children" >/dev/null
+    done
+  fi
+done
+report passed 'same child in 168h' 'Three and One only'
 stage=browser
 if [[ "${APPSTRUCT_SKIP_BROWSER:-0}" == 1 ]]; then
   report not_run 'browser' 'API suite only'
