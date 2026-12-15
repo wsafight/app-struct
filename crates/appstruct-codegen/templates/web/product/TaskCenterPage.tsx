@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { reportApi } from "../generated/client";
+import { MyBatches } from "./MyBatches";
 import { Link } from "../navigation";
 import { errorMessage, triggerDownload } from "../resource";
 import {
@@ -48,6 +49,8 @@ export function TaskCenterPage() {
   return (
     <main className="page">
       <h1>{t("Tasks and results")}</h1>
+      <MyBatches />
+      <h2>{t("Reports")}</h2>
       <p>
         {t(
           "Follow your work, download completed results, or retry failed tasks.",

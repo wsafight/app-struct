@@ -251,6 +251,7 @@ pub(super) fn source(ir: &AppIr, entity: &EntityIr) -> Result<String, CodegenErr
                 .route("/_aggregate", get(aggregate))
                 .route("/_facets", get(facets))
                 .route("/_lookup", get(lookup))
+                .route("/_targets", axum::routing::post(bulk_targets))
                 .route("/_bulk", axum::routing::patch(bulk_update).delete(bulk_delete))
                 .route("/_export.csv", get(export_csv))
                 .route("/_import.csv", axum::routing::post(import_csv))

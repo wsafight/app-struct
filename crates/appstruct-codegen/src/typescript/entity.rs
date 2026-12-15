@@ -76,8 +76,9 @@ pub(super) fn client(ir: &AppIr, entity: &EntityIr) -> String {
     const member = `{path}${{encodeURIComponent(id)}}`;
     return request<void>(member, {{ method: "DELETE" }});
   }},
-  bulkUpdate: (input: BulkUpdateRequest<Update{model}Input>) => request<BulkResult>("{path}_bulk", {{ method: "PATCH", body: JSON.stringify(input) }}),
-  bulkDelete: (input: BulkDeleteRequest) => request<BulkResult>("{path}_bulk", {{ method: "DELETE", body: JSON.stringify(input) }}),
+  bulkTargets: (query: FilterQuery, operation: "update" | "delete", patch?: Update{model}Input) => request<BulkTargets>(listPath("{path}_targets", query), {{ method: "POST", body: JSON.stringify({{operation, patch}}) }}),
+  bulkUpdate: (input: BulkUpdateRequest<Update{model}Input>, key = crypto.randomUUID()) => request<BulkResult>("{path}_bulk", {{ method: "PATCH", headers: {{"Idempotency-Key": key}}, body: JSON.stringify(input) }}),
+  bulkDelete: (input: BulkDeleteRequest, key = crypto.randomUUID()) => request<BulkResult>("{path}_bulk", {{ method: "DELETE", headers: {{"Idempotency-Key": key}}, body: JSON.stringify(input) }}),
   exportCsv: (query: Omit<ListQuery, "page" | "page_size"> = {{}}) => requestText(listPath("{path}_export.csv", query)),
   downloadCsv: (query: Omit<ListQuery, "page" | "page_size"> = {{}}) => downloadResourceCsv(listPath("{path}_export.csv", query), "{table}.csv"),
   importCsv: (csv: string, batch: string) => request<BulkResult>("{path}_import.csv", {{ method: "POST", headers: {{ "Content-Type": "text/csv", "Idempotency-Key": batch }}, body: csv }}),

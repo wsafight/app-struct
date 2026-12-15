@@ -37,4 +37,6 @@ test("support agents must enter a reason to close a resolved ticket", async ({ p
   await search.press("Enter");
   await page.getByRole("dialog").getByRole("link", {name: "Browser request"}).click();
   await expect(page).toHaveURL(new RegExp(`/tickets/${ticket}$`));
+  await page.getByRole("link", {name:"Tasks and results"}).click();
+  await expect(page.getByRole("cell", {name:"62", exact:true})).toBeVisible();
 });

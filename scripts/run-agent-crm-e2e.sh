@@ -163,6 +163,26 @@ done
 [[ "$(sql "SELECT count(*) FROM _appstruct_product_notifications WHERE event_key='approval:$alpha:$approval_id' AND user_id='$actor'")" == 1 ]]
 sql "UPDATE _appstruct_auth_accounts SET roles='[\"support_agent\"]' WHERE user_id='$actor'"
 report passed 'rollback, one escalation, one delivery' 'notification retried separately'
+stage=bulk
+sql "INSERT INTO tickets (id,tenant_id,account_id,subject,status)
+  SELECT gen_random_uuid(),'$alpha','$customer','Batch ' || position,'open' FROM generate_series(1,63) AS position"
+send 200 "$alpha" '/api/tickets/_targets?q=Batch' '{"operation":"update","patch":{"priority":"high"}}'
+jq -e '.matched == 63 and (.versions|length) == 63' "$out" >/dev/null
+stale="$(jq -r '.versions|keys|first' "$out")"
+body="$(jq -c '{ids:(.versions|keys),expected_revisions:.versions,patch:{priority:"high"}}' "$out")"
+sql "UPDATE tickets SET row_version=row_version+1 WHERE id='$stale';
+  INSERT INTO tickets (id,tenant_id,account_id,subject,status) VALUES (gen_random_uuid(),'$alpha','$customer','Batch late','open')"
+batch="$(sql 'SELECT gen_random_uuid()')"
+for attempt in 1 2; do
+  m6_assert_status 200 "$jar" "$alpha" PATCH /api/tickets/_bulk "$out" -H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" -H "Idempotency-Key: $batch" -d "$body"
+  jq -e --arg stale "$stale" '(.succeeded|length)==62 and (.failed|length)==1 and .failed[0].id==$stale' "$out" >/dev/null
+done
+[[ "$(sql "SELECT count(*) FROM tickets WHERE subject LIKE 'Batch%' AND priority='normal'")" == 2 ]]
+m6_assert_status 200 "$jar" "$alpha" GET /api/_tasks "$out"
+jq -e --arg batch "$batch" '.meta.total==1 and .data[0].batch_id==$batch and .data[0].succeeded==62' "$out" >/dev/null
+m6_assert_status 200 "$jar" "$beta" GET /api/_tasks "$out"
+jq -e '.meta.total==0' "$out" >/dev/null
+report passed '63 frozen' '62 updated, stale and late untouched, replay deduplicated'
 stage=browser
 if [[ "${APPSTRUCT_SKIP_BROWSER:-0}" == 1 ]]; then
   report not_run 'browser' 'API suite only'

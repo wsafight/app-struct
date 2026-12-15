@@ -100,6 +100,8 @@ pub(super) fn source(
         file_delete: &file_delete,
     };
     let update = mutations::update(&context);
+    let read_allowed = access::row_allowed(entity, &entity.access.read)?;
+    let targets = mutations::targets(&context, &read_allowed);
     let delete = mutations::delete(&context);
     let export = csv::export(entity, &context);
     let import = csv::import(entity, &context);
@@ -113,6 +115,7 @@ pub(super) fn source(
         };
 
         #update
+        #targets
         #delete
         #export
         #import

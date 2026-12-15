@@ -20,6 +20,8 @@ pub(super) fn add_paths(paths: &mut Map<String, Value>, ir: &AppIr, entity: &Ent
         })
         .collect::<Vec<_>>();
     export_parameters.extend(tenant_parameters.clone());
+    paths.insert("/api/_tasks".into(),json!({"get":{"operationId":"myBatches","tags":["Tasks"],"parameters":[{"in":"query","name":"page","schema":{"type":"integer","minimum":1}}],"responses":{"200":response("Current actor and tenant batches",&json!({"type":"object"})),"401":error_response()}}}));
+    paths.insert(format!("{base}_targets"),json!({"post":{"operationId":format!("preview{name}Targets"),"tags":[name],"security":security.clone(),"parameters":export_parameters.clone(),"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["operation"],"properties":{"operation":{"enum":["update","delete"]},"patch":schema_ref(&format!("Update{name}Input"))}}}}},"responses":{"200":response("Matched count, skipped reasons and permitted target revisions",&json!({"type":"object"})),"403":error_response()}}}));
     paths.insert(format!("{base}_bulk"), json!({
         "patch": { "operationId": format!("bulkUpdate{name}"), "tags": [name], "security": auth::security(&entity.access.update), "parameters": tenant_parameters.clone(), "requestBody": request_body(&format!("BulkUpdate{name}Input")), "responses": { "200": response("Bulk update result", &schema_ref("BulkResult")), "403": error_response() } },
         "delete": { "operationId": format!("bulkDelete{name}"), "tags": [name], "security": auth::security(&entity.access.delete), "parameters": tenant_parameters.clone(), "requestBody": request_body("BulkDeleteInput"), "responses": { "200": response("Bulk delete result", &schema_ref("BulkResult")), "403": error_response() } }

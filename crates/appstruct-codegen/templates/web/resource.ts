@@ -163,8 +163,9 @@ export interface ResourceApi {
     options?: { revision?: number },
   ): Promise<ResourceRecord>;
   remove(id: string): Promise<void>;
-  bulkUpdate(input: BulkUpdateRequest<ResourceInput>): Promise<BulkResult>;
-  bulkDelete(input: BulkDeleteRequest): Promise<BulkResult>;
+  bulkTargets?(query: ListQuery, operation: "update" | "delete", patch?: ResourceInput): Promise<import("./generated/client").BulkTargets>;
+  bulkUpdate(input: BulkUpdateRequest<ResourceInput>, key?: string): Promise<BulkResult>;
+  bulkDelete(input: BulkDeleteRequest, key?: string): Promise<BulkResult>;
   exportCsv(query?: Omit<ListQuery, "page" | "page_size">): Promise<string>;
   downloadCsv?(query?: Omit<ListQuery, "page" | "page_size">): Promise<void>;
   importCsv(csv: string, batch: string): Promise<BulkResult>;

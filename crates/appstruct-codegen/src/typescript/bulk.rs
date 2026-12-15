@@ -62,6 +62,11 @@ async function downloadResourceCsv(path: string, filename: string): Promise<void
 
 export interface BulkFailure { id: string; code: string; message: string; }
 export interface BulkResult { succeeded: string[]; failed: BulkFailure[]; }
+export interface BulkTargets { matched: number; versions: Record<string, number>; skipped: Record<string, number>; }
+export interface MyBatch { batch_id: string; resource: string; operation: string; created_at: string; succeeded: number; failed: number; }
+export function myBatches(page: number, signal?: AbortSignal) {
+  return request<{data: MyBatch[]; meta: {page: number; total: number}}>(`/api/_tasks?page=${page}`, {signal});
+}
 export interface BulkUpdateRequest<T> { ids: string[]; patch: T; expected_revisions: Record<string, number>; }
 export interface BulkDeleteRequest { ids: string[]; expected_revisions: Record<string, number>; }
 "#

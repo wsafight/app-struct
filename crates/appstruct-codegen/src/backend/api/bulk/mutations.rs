@@ -120,9 +120,10 @@ pub(super) fn update(context: &BulkContext<'_>) -> TokenStream {
     quote! {
         async fn bulk_update(
             State(state): State<AppState>, headers: HeaderMap,
-            Json(mut input): Json<BulkUpdateInput<UpdateInput>>,
+            Json(body): Json<serde_json::Value>,
         ) -> Result<Json<BulkResult>, ApiError> {
             let context = state.mutation_context(&headers).await?;
+            let mut input: BulkUpdateInput<UpdateInput> = serde_json::from_value(body.clone()).map_err(|_| ApiError::InvalidQuery("invalid bulk update".into()))?;
             if !bulk_request_size_is_valid(input.ids.len(), input.expected_revisions.len()) { return Err(ApiError::InvalidQuery(format!("bulk requests must contain between 1 and {MAX_BULK_ITEMS} ids"))); }
             authorize_update_fields(&context, &input.patch)?;
             state.extensions.#hooks().before_validate_update(&context, &mut input.patch).await?;
@@ -130,6 +131,8 @@ pub(super) fn update(context: &BulkContext<'_>) -> TokenStream {
             let actor = context.shared_actor();
             let tenant = context.tenant();
             let transaction = state.begin_transaction(tenant).await?;
+            let batch = crate::import_batches::start_change(&transaction, &context, &headers, #entity_id, "update", &body).await?;
+            if let Some(result) = batch.previous { return Ok(Json(result)); }
             let mut result = BulkResult { succeeded: Vec::new(), failed: Vec::new() };
             let mut updated = Vec::new();
             for id_text in &input.ids {
@@ -188,6 +191,7 @@ pub(super) fn update(context: &BulkContext<'_>) -> TokenStream {
                     }
                 }
             }
+            crate::import_batches::finish(&transaction, &context, #entity_id, batch.key, &result).await?;
             transaction.commit().await?;
             for model in &updated {
                 publish_realtime_event(&state, &context, #update_event, model);
@@ -238,13 +242,16 @@ pub(super) fn delete(context: &BulkContext<'_>) -> TokenStream {
     quote! {
         async fn bulk_delete(
             State(state): State<AppState>, headers: HeaderMap,
-            Json(input): Json<BulkDeleteInput>,
+            Json(body): Json<serde_json::Value>,
         ) -> Result<Json<BulkResult>, ApiError> {
             let context = state.mutation_context(&headers).await?;
+            let input: BulkDeleteInput = serde_json::from_value(body.clone()).map_err(|_| ApiError::InvalidQuery("invalid bulk delete".into()))?;
             if !bulk_request_size_is_valid(input.ids.len(), input.expected_revisions.len()) { return Err(ApiError::InvalidQuery(format!("bulk requests must contain between 1 and {MAX_BULK_ITEMS} ids"))); }
             let actor = context.shared_actor();
             let tenant = context.tenant();
             let transaction = state.begin_transaction(tenant).await?;
+            let batch = crate::import_batches::start_change(&transaction, &context, &headers, #entity_id, "delete", &body).await?;
+            if let Some(result) = batch.previous { return Ok(Json(result)); }
             let mut result = BulkResult { succeeded: Vec::new(), failed: Vec::new() };
             let mut deleted_models = Vec::new();
             for id_text in &input.ids {
@@ -293,12 +300,73 @@ pub(super) fn delete(context: &BulkContext<'_>) -> TokenStream {
                     }
                 }
             }
+            crate::import_batches::finish(&transaction, &context, #entity_id, batch.key, &result).await?;
             transaction.commit().await?;
             for model in &deleted_models {
                 publish_realtime_event(&state, &context, #delete_event, model);
                 run_after_commit(&state, crate::HookOperation::Delete, model, actor.clone(), tenant).await;
             }
             Ok(Json(result))
+        }
+    }
+}
+
+pub(super) fn targets(source: &BulkContext<'_>, read_allowed: &TokenStream) -> TokenStream {
+    let BulkContext {
+        primary,
+        policy,
+        update_allowed,
+        delete_allowed,
+        updates,
+        ..
+    } = source;
+    quote! {
+        #[derive(Deserialize)]
+        #[serde(tag="operation", rename_all="snake_case", deny_unknown_fields)]
+        enum TargetOperation { Update { patch: UpdateInput }, Delete }
+
+        async fn bulk_targets(
+            State(state): State<AppState>, headers: HeaderMap,
+            axum::extract::Query(query): axum::extract::Query<ListQuery>,
+            Json(operation): Json<TargetOperation>,
+        ) -> Result<Json<serde_json::Value>, ApiError> {
+            let context = state.mutation_context(&headers).await?;
+            let snapshot = state.database.begin().await?;
+            snapshot.start_read_snapshot(context.tenant()).await?;
+            let context = RequestContext::transaction_with_file(
+                &snapshot, &state.mail, &state.file, &state.realtime, context.shared_actor(), context.tenant(),
+            );
+            let policy = state.extensions.#policy();
+            if !policy.can_list(&context).await? { return Err(access_denied(&context)); }
+            if let TargetOperation::Update { patch } = &operation {
+                authorize_update_fields(&context, patch)?;
+                validate_update(patch)?;
+            }
+            let models = filtered_select(&state, &context, &query).await?.all(&context).await?;
+            let matched = models.len();
+            let mut versions = BTreeMap::new();
+            let mut unreadable = 0usize;
+            let mut forbidden = 0usize;
+            for model in models {
+                if !(#read_allowed) || !policy.can_read(&context, &model).await? {
+                    unreadable += 1;
+                    continue;
+                }
+                let allowed = match &operation {
+                    TargetOperation::Delete => (#delete_allowed) && policy.can_delete(&context, &model).await?,
+                    TargetOperation::Update { patch } => {
+                        let input = patch.clone();
+                        let before = &model;
+                        let mut active = model.clone();
+                        #(#updates)*
+                        let candidate = &active;
+                        (#update_allowed) && validate_candidate(candidate).is_ok() && policy.can_update(&context, before, patch, candidate).await?
+                    }
+                };
+                if allowed { versions.insert(model.#primary.to_string(), model.revision); } else { forbidden += 1; }
+            }
+            snapshot.commit().await?;
+            Ok(Json(serde_json::json!({"matched":matched,"versions":versions,"skipped":{"unreadable":unreadable,"not_allowed":forbidden}})))
         }
     }
 }

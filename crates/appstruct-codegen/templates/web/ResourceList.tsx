@@ -211,6 +211,9 @@ export function ResourceList({
     },
   });
   const bulk = useBulkActions({
+    query: url.query,
+    total: counted ? total : 0,
+    scope: listCacheKey,
     resource,
     records,
     rowSelection,

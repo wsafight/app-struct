@@ -138,12 +138,21 @@ pub(super) fn extend_artifacts(ir: &AppIr, artifacts: &mut Vec<Artifact>) {
             ),
         ]);
     }
-    if ir.report.enabled {
+    if ir.auth.enabled {
         artifacts.push(Artifact::text(
-            "web/src/product/TaskCenterPage.tsx",
-            include_str!("../../templates/web/product/TaskCenterPage.tsx"),
+            "web/src/product/MyBatches.tsx",
+            include_str!("../../templates/web/product/MyBatches.tsx"),
             ArtifactKind::Web,
         ));
+        artifacts.push(Artifact::text(
+            "web/src/product/TaskCenterPage.tsx",
+            if ir.report.enabled { include_str!("../../templates/web/product/TaskCenterPage.tsx") } else {
+                "import { MyBatches } from './MyBatches';\nimport { t } from '../ui';\nexport function TaskCenterPage() { return <main className=\"page\"><h1>{t('Tasks and results')}</h1><MyBatches /></main>; }\n"
+            },
+            ArtifactKind::Web,
+        ));
+    }
+    if ir.report.enabled {
         artifacts.push(Artifact::text(
             "web/src/report/ReportPage.tsx",
             include_str!("../../templates/web/report/ReportPage.tsx")
