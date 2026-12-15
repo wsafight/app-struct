@@ -4,6 +4,8 @@
 
 ## 1. 创建应用并读取结构
 
+在应用项目之外可用独立只读数据库账号设置 `APPSTRUCT_PREVIEW_URL`。执行 `appstruct preview --table tickets --column id --column subject --save tickets.json` 只检查权限和结构。再次执行 `appstruct preview --open tickets.json --show-rows --page 1 --page-size 25`，在终端确认 `yes` 才读取真实行。仅支持有可读主键的普通表和分区表；配置只保存库模式、表名和有序字段。使用数据库账号权限和数据库 RLS，不适用于需要应用层 Policy 的资源，后者必须在正式应用中预览。
+
 用 `appstruct --format json db pull --table accounts --table tickets` 指定范围，MCP 对应 `tables` 数组。`review.facts` 只描述目录中的结构；`requires_confirmation` 提醒确认关系含义、租户和权限；`unknown` 记录未建模部分。不可访问的指定表会中止拉取。保留草稿末尾的 `# appstruct.catalog:` 元数据行。之后使用相同选表参数加 `--diff` 或 `--check` 对比目录结构，不比较人工编写的权限和标签，不覆盖文件。该摘要不含行数据或默认值表达式，不能替代完整迁移预检。
 
 ```bash

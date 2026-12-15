@@ -186,7 +186,8 @@ pub(crate) fn sync_tree(root: &Path) -> io::Result<()> {
 }
 
 fn sync_parent(path: &Path) -> io::Result<()> {
-    path.parent().map_or(Ok(()), sync_directory)
+    path.parent()
+        .map_or(Ok(()), |parent| sync_directory(&parent.join(".")))
 }
 
 #[cfg(unix)]

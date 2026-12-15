@@ -22,6 +22,7 @@ mod generation;
 mod mcp;
 mod migration;
 mod preset;
+mod preview;
 mod project_diagnostics;
 mod project_new;
 mod project_status;
@@ -52,6 +53,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    #[command(about = "Review a PostgreSQL table locally using a dedicated read-only account")]
+    Preview(preview::Options),
     #[command(about = "Locate a business object, its source, access rules and direct dependencies")]
     Context { object: String },
     #[command(about = "Compare the candidate project to a baseline project without writing")]
@@ -158,6 +161,9 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> ExitCode {
     report::set_output_format(cli.format);
+    if let Command::Preview(options) = &cli.command {
+        return preview::run(options, cli.project.as_deref());
+    }
     if let Command::Init(args) = &cli.command {
         let parent = match project_start(cli.project.as_ref()) {
             Ok(path) => path,
@@ -196,7 +202,11 @@ fn run(cli: Cli) -> ExitCode {
             agent::output(agent::plan::run(&project, &baseline, expect.as_deref()))
         }
         Command::Context { object } => agent::output(agent::context(&project, &object)),
-        Command::Init(_) | Command::Schema | Command::Capabilities | Command::Mcp => {
+        Command::Init(_)
+        | Command::Schema
+        | Command::Capabilities
+        | Command::Mcp
+        | Command::Preview(_) => {
             unreachable!()
         }
         Command::Auth { command } => auth_admin::run(&project, &command),
