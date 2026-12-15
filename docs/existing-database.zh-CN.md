@@ -4,6 +4,8 @@
 
 ## 1. 创建应用并读取结构
 
+用 `appstruct --format json db pull --table accounts --table tickets` 指定范围，MCP 对应 `tables` 数组。`review.facts` 只描述目录中的结构；`requires_confirmation` 提醒确认关系含义、租户和权限；`unknown` 记录未建模部分。不可访问的指定表会中止拉取。保留草稿末尾的 `# appstruct.catalog:` 元数据行。之后使用相同选表参数加 `--diff` 或 `--check` 对比目录结构，不比较人工编写的权限和标签，不覆盖文件。该摘要不含行数据或默认值表达式，不能替代完整迁移预检。
+
 ```bash
 appstruct init imported-admin --template dashboard --database-mode external
 cd imported-admin

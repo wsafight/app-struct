@@ -110,6 +110,7 @@ pub(super) fn tool_definitions() -> Value {
                         "type": "string",
                         "description": "PostgreSQL schema to inspect (default: 'public')."
                     },
+                    "tables": {"type":"array", "minItems":1, "items":{"type":"string", "minLength":1}},
                     "output": {
                         "type": "string",
                         "description": "Project-relative output path (default: 'spec/imported.yaml')."

@@ -408,6 +408,17 @@ fn tool_db_pull(arguments: &Value, default_project: Option<&Path>) -> (Value, bo
         args.push("--schema".to_owned());
         args.push(schema.to_owned());
     }
+    if let Some(selection) = arguments.get("tables") {
+        let Some(tables) = selection.as_array().filter(|tables| !tables.is_empty()) else {
+            return (json!({"error":"invalid_tables"}), true);
+        };
+        for table in tables {
+            let Some(name) = table.as_str().filter(|name| !name.is_empty()) else {
+                return (json!({"error":"invalid_table"}), true);
+            };
+            args.push(format!("--table={name}"));
+        }
+    }
     if let Some(output) = arguments.get("output").and_then(Value::as_str) {
         args.push("--output".to_owned());
         args.push(output.to_owned());
