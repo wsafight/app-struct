@@ -4,7 +4,7 @@ macro_rules! serde_dependencies {
     () => {
         concat!(
             "serde = { version = \"=1.0.230\", features = [\"derive\"] }\n",
-            "serde_json = \"=1.0.154\"\n",
+            "serde_json = \"=1.0.157\"\n",
         )
     };
 }
