@@ -1,4 +1,6 @@
 import { t } from "../ui";
+import { useQueries } from "@tanstack/react-query";
+import { resourceQueryKeys } from "../query";
 import { ArrowLeft, Download, Edit3 } from "lucide-react";
 import { AsyncState } from "../components/AsyncState";
 import { useResourceDetailController } from "../controller";
@@ -37,7 +39,7 @@ export function ResourceDetail({
     record ? [record] : [],
     resource.fields,
   );
-  const relatedResources = id
+  const relatedResources = id && record && controller.canRead
     ? resources.flatMap((candidate) => {
         if (
           candidate.id === resource.id ||
@@ -52,14 +54,38 @@ export function ResourceDetail({
               field.filterable &&
               canAccessRule(field.readAccess ?? { mode: "public" }, actor),
           )
-          .map((field) => ({
-            key: `${candidate.id}:${field.name}`,
-            label: candidate.label,
-            fieldLabel: field.label,
-            to: `/${candidate.slug}?${new URLSearchParams({ [`filter[${field.name}]`]: id }).toString()}`,
-          }));
+          .flatMap((field) => {
+            const status = candidate.fields.find((item) =>
+              item.name === candidate.workflow?.field && item.filterable &&
+              canAccessRule(item.readAccess ?? { mode: "public" }, actor),
+            );
+            const initial = candidate.workflow?.initial;
+            const filters: Record<string, string> = { [field.name]: id };
+            const views = [{ label: field.label, filters }];
+            if (status && initial) views.push({
+              label: initial, filters: { ...filters, [status.name]: initial },
+            });
+            return views.map(({label, filters}) => {
+              const params = new URLSearchParams();
+              for (const [name, value] of Object.entries(filters))
+                params.set(`filter[${name}]`, value);
+              return { candidate, filters, label, to: `/${candidate.slug}?${params}` };
+            });
+          });
       })
     : [];
+  const totals = useQueries({
+    queries: relatedResources.map(({candidate, filters, to}) => ({
+      queryKey: [...resourceQueryKeys.lists(candidate.id), "related", to],
+      queryFn: async ({signal}: {signal: AbortSignal}) =>
+        (await candidate.api.list({ filters, fields: [candidate.primaryKey], page_size: 1 }, {signal})).meta.total,
+      staleTime: 0,
+    })),
+  });
+  const visible = relatedResources.flatMap((related, index) => {
+    const query = totals[index];
+    return query.isSuccess ? [{...related, total: query.data}] : [];
+  });
 
   if (!controller.canRead) {
     return (
@@ -154,20 +180,20 @@ export function ResourceDetail({
                 </div>
               ))}
           </dl>
-          {relatedResources.length > 0 && (
+          {visible.length > 0 && (
             <section
               className="related-documents"
               aria-label={t("Related documents")}
             >
               <h2>{t("Related documents")}</h2>
               <div className="row-actions">
-                {relatedResources.map((related) => (
+                {visible.map((related) => (
                   <Link
-                    key={related.key}
+                    key={related.to}
                     className="secondary-button"
                     to={related.to}
                   >
-                    {related.label} ({related.fieldLabel})
+                    {related.candidate.label} ({related.label}) · {related.total}
                   </Link>
                 ))}
               </div>

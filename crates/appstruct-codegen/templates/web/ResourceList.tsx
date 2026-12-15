@@ -82,6 +82,8 @@ export function ResourceList({
         (field) =>
           field.kind !== "json" &&
           canAccessRule(field.readAccess ?? { mode: "public" }, actor),
+      ).sort((left, right) =>
+        Number(right.name === resource.displayField) - Number(left.name === resource.displayField),
       ),
     [actor, resource],
   );

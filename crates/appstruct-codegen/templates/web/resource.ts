@@ -310,6 +310,7 @@ export interface WorkflowTransitionDefinition {
 
 export interface WorkflowDefinition {
   field: string;
+  initial?: string;
   transitions: WorkflowTransitionDefinition[];
 }
 

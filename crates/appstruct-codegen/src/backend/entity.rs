@@ -125,7 +125,7 @@ fn entity_field(field: &FieldIr) -> Result<TokenStream, CodegenError> {
     let cursor = (field.primary_key && !field.nullable).then(|| quote! { cursor_non_null, });
     let json = matches!(field.ty, FieldTypeIr::Json);
     let filterable = field.capabilities.filterable;
-    let custom = json
+    let custom = (json && filterable)
         .then(|| quote! { custom_operators = ["json_contains", "json_contained_by", "json_key"], });
     let mut operators = vec![
         quote! { Eq },

@@ -149,13 +149,10 @@ export type RuntimeRoute = RuntimeRouteBase &
 export interface ResourceSearch {
   page?: number;
   page_size?: number;
-  cursor?: string;
-  direction?: "next" | "previous";
   sort?: string;
   q?: string;
   columns?: string;
   trash?: "1";
-  pagination?: "cursor";
   where?: string;
   [key: string]: string | number | undefined;
 }
@@ -168,14 +165,6 @@ export function validateResourceSearch(
   const pageSize = searchInteger(search.page_size, 1, 100);
   if (page !== undefined && page !== 1) result.page = page;
   if (pageSize !== undefined && pageSize !== 25) result.page_size = pageSize;
-  if (
-    typeof search.cursor === "string" &&
-    search.cursor.length <= 16_384 &&
-    /^[A-Za-z0-9_-]+$/.test(search.cursor)
-  ) {
-    result.cursor = search.cursor;
-    if (search.direction === "previous") result.direction = "previous";
-  }
   for (const key of ["sort", "q"] as const) {
     if (typeof search[key] === "string" && search[key])
       result[key] = search[key];
@@ -187,7 +176,6 @@ export function validateResourceSearch(
   )
     result.columns = search.columns;
   if (search.trash === "1" || search.trash === 1) result.trash = "1";
-  if (search.pagination === "cursor") result.pagination = "cursor";
   if (search.summary === "1") result.summary = "1";
   for (const key of [
     "report_chart",
@@ -258,7 +246,7 @@ export function createRuntimeRouter(
   const routeTree = rootRoute.addChildren(
     routes.map((route) => createRuntimeRoute(rootRoute, route)),
   );
-  return createRouter({ routeTree, defaultPreload: "intent" });
+  return createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 }
 
 function createRuntimeRoute(

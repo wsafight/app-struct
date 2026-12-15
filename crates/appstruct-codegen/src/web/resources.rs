@@ -246,11 +246,12 @@ fn workflow_source(index: &IrIndex<'_>, entity: &EntityIr) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "  workflow: {{ field: {:?}, transitions: [{transitions}] }},\n",
+        "  workflow: {{ field: {:?}, initial: {:?}, transitions: [{transitions}] }},\n",
         entity
             .workflow_field()
             .expect("IR validation guarantees workflow field exists")
             .rust_name,
+        workflow.initial,
     )
 }
 

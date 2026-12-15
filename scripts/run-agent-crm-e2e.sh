@@ -81,6 +81,8 @@ jq -e '.revision == 2 and .status == "resolved" and .close_reason == null' "$out
 send 200 "$alpha" "$close" '{"reason":"confirmed"}' 2
 jq -e '.revision == 3 and .status == "closed" and .close_reason == "confirmed"' "$out" >/dev/null
 stage=count
+m6_assert_status 200 "$jar" "$alpha" GET "/api/tickets/?fields=id&page_size=1&filter%5Baccount_id%5D=$account" "$out"
+jq -e --arg ticket "$ticket" '.meta.total == 1 and .data == [{id:$ticket}]' "$out" >/dev/null
 m6_assert_status 200 "$jar" "$alpha" GET '/api/tickets/?page=1&page_size=1' "$out"
 jq -e '.meta.total == 1 and (.data|length) == 1' "$out" >/dev/null
 m6_assert_status 200 "$jar" "$beta" GET '/api/tickets/' "$out"

@@ -21,4 +21,11 @@ test("support agents must enter a reason to close a resolved ticket", async ({ p
   expect(await (await response).json()).toMatchObject({ status: "closed", close_reason: "Verified by customer" });
   await expect(form).not.toBeVisible();
   await expect(page.getByText("Verified by customer", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "North", exact: true }).click();
+  const related = page.locator(".related-documents");
+  await related.getByRole("link", { name: /Support Tickets .* · 2/ }).click();
+  await expect(page.getByText("Browser request", {exact: true}).first()).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("filter[account_id]")).toBeTruthy();
+  await page.goBack();
+  await expect(related).toBeVisible();
 });
