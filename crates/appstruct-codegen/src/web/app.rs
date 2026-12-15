@@ -15,6 +15,10 @@ pub(super) fn source(ir: &AppIr) -> String {
     if !ir.auth.enabled {
         return include_str!("../../templates/web/App.tsx")
             .replace(
+                "__RESOURCE_HOOK__",
+                if dashboard { "" } else { ", useVisibleResources" },
+            )
+            .replace(
                 "__REACT_IMPORT__",
                 if dashboard {
                     "import { lazy, useState } from \"react\";"
@@ -48,6 +52,7 @@ pub(super) fn source(ir: &AppIr) -> String {
             );
     }
     let audit = ir.audit.enabled;
+    let audit_redirect = audit && !dashboard;
     let report = ir.report.enabled;
     let billing = ir.billing.enabled;
     let tenant = ir.tenant.enabled;
@@ -78,7 +83,7 @@ pub(super) fn source(ir: &AppIr) -> String {
         )
         .replace(
             "__RESOURCE_IMPORT__",
-            if audit {
+            if audit_redirect {
                 "import { auditAccess, resources } from \"../generated/resources\";"
             } else {
                 "import { resources } from \"../generated/resources\";"
@@ -86,7 +91,9 @@ pub(super) fn source(ir: &AppIr) -> String {
         )
         .replace(
             "__RESOURCE_ACCESS_IMPORT__",
-            if audit {
+            if dashboard {
+                ""
+            } else if audit_redirect {
                 "import { useCanAccessRule, useVisibleResources } from \"../resource\";"
             } else {
                 "import { useVisibleResources } from \"../resource\";"
@@ -196,9 +203,9 @@ pub(super) fn source(ir: &AppIr) -> String {
             if dashboard {
                 "  return <Navigate to=\"/dashboard\" replace />;"
             } else if audit {
-                "  const canReadAudit = useCanAccessRule(auditAccess);\n  return <Navigate to={`/${first?.slug ?? workspacePages[0]?.path ?? (canReadAudit ? \"audit\" : \"empty\")}`} replace />;"
+                "  const first = useVisibleResources(resources)[0];\n  const canReadAudit = useCanAccessRule(auditAccess);\n  return <Navigate to={`/${first?.slug ?? workspacePages[0]?.path ?? (canReadAudit ? \"audit\" : \"empty\")}`} replace />;"
             } else {
-                "  return <Navigate to={`/${first?.slug ?? workspacePages[0]?.path ?? \"empty\"}`} replace />;"
+                "  const first = useVisibleResources(resources)[0];\n  return <Navigate to={`/${first?.slug ?? workspacePages[0]?.path ?? \"empty\"}`} replace />;"
             },
         )
 }

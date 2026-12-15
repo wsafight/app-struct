@@ -13,7 +13,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp /workspace/target/release/appstruct /tmp/appstruct
 COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-tools /usr/local/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm
-RUN ln -s /usr/local/lib/node_modules/pnpm/bin/pnpm.cjs /usr/local/bin/pnpm && rustup component add rustfmt
+RUN ln -s /usr/local/lib/node_modules/pnpm/bin/pnpm.mjs /usr/local/bin/pnpm \
+    && pnpm --version && rustup component add rustfmt
 COPY examples/saas-demo/appstruct.yaml examples/saas-demo/appstruct.lock ./examples/saas-demo/
 COPY examples/saas-demo/spec ./examples/saas-demo/spec
 COPY examples/saas-demo/app ./examples/saas-demo/app

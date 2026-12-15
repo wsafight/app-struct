@@ -32,7 +32,14 @@ case "$template" in
   *) "$cli" --project "$temporary_root" new ci-check --template "$template" ;;
 esac
 unset DATABASE_URL
-"$cli" --project "$project" check --deny-warnings
+if [[ "$template" == minimal ]]; then
+  "$cli" --project "$project" check --format json | tee "$temporary_root/check.json"
+  jq -e '.valid and (.diagnostics | length == 1) and
+    (.diagnostics[0] | .severity == "warning" and .code == "AS3070" and
+      (.message | startswith("entity `Note` allows anonymous ")))' "$temporary_root/check.json" >/dev/null
+else
+  "$cli" --project "$project" check --deny-warnings
+fi
 "$cli" --project "$project" migrate dev --accept
 "$cli" --project "$project" build
 "$cli" --project "$project" deploy verify

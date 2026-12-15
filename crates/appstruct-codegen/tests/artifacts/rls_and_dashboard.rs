@@ -108,6 +108,9 @@ database:
 includes:
   - spec/work.yaml
 modules:
+  audit:
+    enabled: true
+    reader_roles: [admin]
   auth:
     enabled: true
     user_entity: User
@@ -183,6 +186,10 @@ entities:
     let app = artifact(&artifacts, "web/src/app/App.tsx");
     assert!(app.contains("path: \"/dashboard\""));
     assert!(app.contains("Navigate to=\"/dashboard\""));
+    assert!(app.contains("path: \"/audit\""));
+    assert!(!app.contains("useVisibleResources"));
+    assert!(!app.contains("useCanAccessRule"));
+    assert!(!app.contains("auditAccess"));
 
     let layout = artifact(&artifacts, "web/src/app/Layout.tsx");
     assert!(layout.contains("to=\"/dashboard\""));

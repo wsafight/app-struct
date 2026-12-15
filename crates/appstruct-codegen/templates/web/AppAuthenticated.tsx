@@ -113,7 +113,6 @@ __BILLING_ADMIN_ROUTE__
 }
 
 function HomeRedirect() {
-  const first = useVisibleResources(resources)[0];
 __HOME_REDIRECT__
 }
 
