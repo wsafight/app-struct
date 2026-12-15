@@ -296,6 +296,12 @@ mod tests {
     fn label_refresh_matches_full_generation_and_rejects_access_changes() {
         let project = crm();
         let root = project.path();
+        let web =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../starters/b2b-crm-ticketing/app/web");
+        fs::create_dir_all(root.join("app/web")).unwrap();
+        for file in ["registry.ts", "AssignedTicketsPage.tsx", "setup.ts"] {
+            fs::copy(web.join(file), root.join("app/web").join(file)).unwrap();
+        }
         assert_eq!(
             crate::generation::run(root, false),
             std::process::ExitCode::SUCCESS
