@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 mod access_matrix_html;
 mod access_preview;
+mod agent;
 mod auth_admin;
 mod build;
 mod cache;
@@ -51,6 +52,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    #[command(about = "Locate a business object, its source, access rules and direct dependencies")]
+    Context { object: String },
     /// Explain declared resource and field access for a sample actor.
     Access {
         #[command(subcommand)]
@@ -182,6 +185,7 @@ fn run(cli: Cli) -> ExitCode {
     };
 
     match cli.command {
+        Command::Context { object } => agent::output(agent::context(&project, &object)),
         Command::Init(_) | Command::Schema | Command::Capabilities | Command::Mcp => {
             unreachable!()
         }

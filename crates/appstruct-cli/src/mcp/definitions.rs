@@ -3,6 +3,11 @@ use serde_json::{Value, json};
 pub(super) fn tool_definitions() -> Value {
     json!([
         {
+            "name": "appstruct_context",
+            "description":"Find an entity, field, workflow transition, page, query or command and its editable source.",
+            "inputSchema":{"type":"object","required":["object"],"properties":{"project":{"type":"string"},"object":{"type":"string","examples":["Ticket.close","Ticket.subject","commands.EscalateTicket"]}}}
+        },
+        {
             "name": "appstruct_schema",
             "description": "Return the Draft 2020-12 JSON Schema for AppStruct YAML specs. Pass an optional `section` (a top-level property or $defs key) to retrieve a focused slice.",
             "inputSchema": {

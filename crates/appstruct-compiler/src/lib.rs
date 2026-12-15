@@ -39,6 +39,47 @@ pub const APP_SPEC_SCHEMA: &str = include_str!("../schema/appstruct.schema.json"
 pub struct CompileReport {
     pub ir: AppIr,
     pub diagnostics: Vec<Diagnostic>,
+    pub definitions: BTreeMap<String, SourceSpan>,
+}
+
+fn definitions(domain: &surface::SurfaceDomain) -> BTreeMap<String, SourceSpan> {
+    let mut entries = BTreeMap::new();
+    for entity in &domain.entities {
+        let name = &entity.name.value;
+        entries.insert(name.clone(), entity.name.span.clone());
+        for field in &entity.fields {
+            entries.insert(
+                format!("{name}.fields.{}", field.name.value),
+                field.name.span.clone(),
+            );
+        }
+        if let Some(workflow) = &entity.workflow {
+            for action in &workflow.transitions {
+                entries.insert(
+                    format!("{name}.workflow.transitions.{}", action.name.value),
+                    action.name.span.clone(),
+                );
+            }
+        }
+    }
+    for (kind, operations) in [("commands", &domain.commands), ("queries", &domain.queries)] {
+        for operation in operations {
+            entries.insert(
+                format!("{kind}.{}", operation.name.value),
+                operation.name.span.clone(),
+            );
+        }
+    }
+    for page in &domain.pages {
+        entries.insert(format!("pages.{}", page.name.value), page.name.span.clone());
+    }
+    for value in &domain.value_objects {
+        entries.insert(
+            format!("value_objects.{}", value.name.value),
+            value.name.span.clone(),
+        );
+    }
+    entries
 }
 
 use appstruct_ir::{AppIr, Diagnostic, SourceSpan};
@@ -165,10 +206,12 @@ fn compile_with_domain(
         return Err(diagnostics);
     }
     let mut warnings = lint::warnings(&application);
+    let definitions = definitions(&application);
     lower::build_ir(surface_root, application, local_modules, &mut warnings).map(|ir| {
         CompileReport {
             ir,
             diagnostics: warnings,
+            definitions,
         }
     })
 }

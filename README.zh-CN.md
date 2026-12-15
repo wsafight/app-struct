@@ -61,6 +61,8 @@ AppStruct 内置**零外部依赖的 stdio MCP Server**（`appstruct mcp`），�
   - 仓库内置规则与技能：[`.cursor/rules/appstruct.mdc`](.cursor/rules/appstruct.mdc)、[`.claude/skills/appstruct/SKILL.md`](.claude/skills/appstruct/SKILL.md)，以及每个生成项目自带的 `AGENTS.md`。
 
 **暴露的 MCP 工具：**
+
+- `appstruct_context` — 对应 `appstruct context Ticket.close`，按 `Ticket`、`Ticket.subject`、`commands.EscalateTicket`、`queries.<名称>`、`pages.<名称>` 定位声明和依赖。`runtime_policy: not_evaluated` 表示未执行自定义授权。
 - `appstruct_schema` — 获取 Draft 2020-12 App Spec JSON Schema（支持按 `section` 过滤）
 - `appstruct_check` — 校验 Spec、IR 与用户扩展符号，返回结构化诊断信息
 - `appstruct_access_preview` — 预演指定角色/主体下的 CRUD、字段级、Owner 与租户权限矩阵

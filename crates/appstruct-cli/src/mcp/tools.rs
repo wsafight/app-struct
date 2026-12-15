@@ -22,6 +22,14 @@ pub(super) fn handle_tool_call(
         .unwrap_or_else(|| json!({}));
 
     let (payload, is_error) = match name {
+        "appstruct_context" => {
+            match resolve_project(&arguments, default_project).and_then(|project| {
+                crate::agent::context(&project, arguments["object"].as_str().unwrap_or_default())
+            }) {
+                Ok(result) => (result, false),
+                Err(error) => (error, true),
+            }
+        }
         "appstruct_schema" => tool_schema(&arguments),
         "appstruct_check" => tool_check(&arguments, default_project),
         "appstruct_access_preview" => tool_access_preview(&arguments, default_project),
