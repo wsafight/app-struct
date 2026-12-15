@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/m6-e2e-common.sh"
+m6_init crm 33417 55417 project false
+stage=setup
+report() {
+  jq -cn --arg stage "$stage" --arg status "$1" --arg expected "$2" --arg actual "$3" \
+    '{stage:$stage,status:$status,expected:$expected,actual:$actual,rerun:"bash scripts/run-agent-crm-e2e.sh"}'
+}
+m6_cleanup_extra() {
+  if [[ -n "${web_pid:-}" ]]; then m6_stop_process "$web_pid" INT "-$web_pid" || true; fi
+  if [[ -f "$temporary_root/db/postmaster.pid" ]]; then
+    pg_ctl -D "$temporary_root/db" -m immediate stop >/dev/null
+  fi
+  if [[ "$stage" != complete ]]; then report failed "all assertions" "${BASH_LINENO[1]}"; fi
+}
+
+unset DATABASE_URL APPSTRUCT_E2E_DATABASE_URL ESCALATION_WEBHOOK_SECRET ESCALATION_WEBHOOK_URL
+cp -R "$workspace/starters/b2b-crm-ticketing" "$project"
+cd "$workspace"
+m6_build_cli >&2
+cli="$workspace/target/debug/appstruct"
+"$cli" --project "$project" check --deny-warnings >&2
+"$cli" --project "$project" generate >&2
+report passed "valid spec" "compiled"
+stage=migration
+password="$(openssl rand -hex 24)"
+port="$(node -e 'const srv=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(srv.address().port);srv.close()})')"
+initdb -D "$temporary_root/db" --no-locale -E UTF8 -U postgres -A scram-sha-256 --pwfile=<(printf '%s\n' "$password") >/dev/null
+pg_ctl -D "$temporary_root/db" -l "$temporary_root/database.log" -o "-c listen_addresses=127.0.0.1 -c unix_socket_directories='' -p $port" start >/dev/null
+APPSTRUCT_E2E_DATABASE_URL="postgresql://postgres:$password@127.0.0.1:$port/postgres"
+export DATABASE_URL="$APPSTRUCT_E2E_DATABASE_URL"
+"$cli" --project "$project" migrate dev --accept >/dev/null
+"$cli" --project "$project" migrate apply >/dev/null
+report passed "isolated database" "migration applied"
+stage=api
+cargo build --quiet --manifest-path "$project/generated/server/Cargo.toml" --target-dir "$m6_backend_target"
+api="http://127.0.0.1:$api_port"
+set -m
+APPSTRUCT_BIND="127.0.0.1:$api_port" APPSTRUCT_ALLOWED_ORIGIN="http://127.0.0.1:$web_port" \
+  "$m6_backend_target/debug/appstruct-generated-server" >"$log" 2>&1 &
+dev_pid=$!
+set +m
+m6_wait_for_url "$api/health/ready" "$dev_pid" "$log" 30
+jar="$temporary_root/actor.cookies"
+out="$temporary_root/response.json"
+actor="$(m6_register "$jar" agent@example.test "$out" correct-horse-battery support_agent)"
+m6_create_org "$jar" Alpha "$out"
+alpha="$(jq -er .id "$out")"
+m6_create_org "$jar" Beta "$out"
+beta="$(jq -er .id "$out")"
+csrf="$(m6_csrf_token "$jar")"
+send() {
+  local status="$1" tenant="$2" path="$3" body="$4" revision="${5:-1}" method="${6:-POST}"
+  m6_assert_status "$status" "$jar" "$tenant" "$method" "$path" "$out" -H 'Content-Type: application/json' \
+    -H "X-CSRF-Token: $csrf" -H "If-Match: \"rev-$revision\"" -d "$body"
+  report passed "$method $path $status" "$status"
+}
+send 201 "$alpha" /api/accounts/ '{"name":"North"}'
+account="$(jq -er .id "$out")"
+send 201 "$alpha" /api/tickets/ "{\"account_id\":\"$account\",\"subject\":\"Test request\"}"
+ticket="$(jq -er .id "$out")"
+resource="/api/tickets/$ticket"
+close="$resource/_transitions/close"
+send 409 "$alpha" "$close" '{"reason":"wrong state"}'
+send 200 "$alpha" "$resource/_transitions/resolve" '{}'
+send 404 "$beta" "$close" '{"reason":"wrong tenant"}' 2
+send 412 "$alpha" "$close" '{"reason":"stale"}'
+send 422 "$alpha" "$close" '{}' 2
+send 422 "$alpha" "$close" '{"reason":"   "}' 2
+send 422 "$alpha" "$resource" '{"close_reason":"bypass"}' 2 PATCH
+sql() { psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "$1"; }
+sql "UPDATE _appstruct_auth_accounts SET roles='[\"member\"]' WHERE user_id='$actor'"
+send 403 "$alpha" "$close" '{"reason":"not allowed"}' 2
+m6_assert_status 200 "$jar" "$alpha" GET "$resource/_transitions" "$out"
+jq -e 'all(.allowed_transitions[]; .name != "close")' "$out" >/dev/null
+sql "UPDATE _appstruct_auth_accounts SET roles='[\"support_agent\"]' WHERE user_id='$actor'"
+m6_assert_status 200 "$jar" "$alpha" GET "$resource" "$out"
+jq -e '.revision == 2 and .status == "resolved" and .close_reason == null' "$out" >/dev/null
+send 200 "$alpha" "$close" '{"reason":"confirmed"}' 2
+jq -e '.revision == 3 and .status == "closed" and .close_reason == "confirmed"' "$out" >/dev/null
+stage=count
+m6_assert_status 200 "$jar" "$alpha" GET '/api/tickets/?page=1&page_size=1' "$out"
+jq -e '.meta.total == 1 and (.data|length) == 1' "$out" >/dev/null
+m6_assert_status 200 "$jar" "$beta" GET '/api/tickets/' "$out"
+jq -e '.meta.total == 0 and (.data|length) == 0' "$out" >/dev/null
+report passed "Alpha=1 Beta=0" "Alpha=1 Beta=0"
+stage=rls
+sql 'CREATE ROLE observer; GRANT SELECT ON tickets TO observer;'
+for tenant in "$alpha" "$beta"; do
+  expected=0
+  if [[ "$tenant" == "$alpha" ]]; then expected=1; fi
+  actual="$(sql "SET ROLE observer; SET app.current_tenant_id='$tenant'; SELECT count(*) FROM tickets")"
+  [[ "$actual" == "$expected" ]]
+  report passed "$expected" "$actual"
+done
+stage=browser
+if [[ "${APPSTRUCT_SKIP_BROWSER:-0}" == 1 ]]; then
+  report not_run 'browser' 'API suite only'
+else
+  send 201 "$alpha" /api/tickets/ "{\"account_id\":\"$account\",\"subject\":\"Browser request\"}"
+  browser_ticket="$(jq -er .id "$out")"
+  send 200 "$alpha" "/api/tickets/$browser_ticket/_transitions/resolve" '{}'
+  pnpm --dir "$project/generated/web" install --frozen-lockfile >&2
+  set -m
+  PUBLIC_API_URL="$api" pnpm --dir "$project/generated/web" run dev --host 127.0.0.1 --port "$web_port" --strict-port >"$temporary_root/web.log" 2>&1 &
+  web_pid=$!
+  set +m
+  m6_wait_for_url "http://127.0.0.1:$web_port" "$web_pid" "$temporary_root/web.log" 30
+  m6_run_playwright crm "CRM_TEST_TICKET=$browser_ticket" >&2
+  report passed 'browser' 'confirmed reason on ticket'
+fi
+stage=complete

@@ -48,6 +48,8 @@ entities:
 
 ## V1 边界
 
+在仓库根目录运行 `bash scripts/run-agent-crm-e2e.sh`，需要本机 PostgreSQL 工具（含 `initdb`、`pg_ctl` 和 `psql`）、Rust、Node、pnpm、jq、OpenSSL 和 Playwright Chromium。脚本在全新临时库验证 CRM 关单、越权、过期版本、输入、精确计数、RLS 和浏览器表单，退出时删除测试库。标准输出为逐行 JSON。可用 `PLAYWRIGHT_CHROMIUM_PATH` 指定浏览器；`APPSTRUCT_SKIP_BROWSER=1` 仅运行后端场景，浏览器会标为 `not_run`。
+
 Workflow v1 支持每个实体一个受管理的工作流字段。它不实现 BPMN、任意脚本、请求幂等键、sagas 或分布式多聚合工作流。重复提交由当前状态和修订检查解决。对不是状态转换的操作使用普通 Commands。
 
 ## 下一步

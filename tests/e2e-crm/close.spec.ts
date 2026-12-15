@@ -1,0 +1,24 @@
+import { expect, test } from "@playwright/test";
+
+test("support agents must enter a reason to close a resolved ticket", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("agent@example.test");
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("combobox", { name: "Current organization" }).selectOption({ label: "Alpha" });
+  const ticket = process.env.CRM_TEST_TICKET;
+  await page.goto(`/tickets/${ticket}`);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  const form = page.locator("form.workflow-input");
+  const submit = form.locator('button[type="submit"]');
+  await submit.click();
+  await expect(form).toBeVisible();
+  await form.getByRole("textbox").fill("Verified by customer");
+  const response = page.waitForResponse((item) =>
+    item.url().endsWith(`/tickets/${ticket}/_transitions/close`) && item.request().method() === "POST",
+  );
+  await submit.click();
+  expect(await (await response).json()).toMatchObject({ status: "closed", close_reason: "Verified by customer" });
+  await expect(form).not.toBeVisible();
+  await expect(page.getByText("Verified by customer", { exact: true })).toBeVisible();
+});

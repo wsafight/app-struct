@@ -50,7 +50,7 @@ filterable and readable. Relation paths remain available through the existing `f
 `fields=id,title,status` restricts SQL projection and response properties. Ordering fields are
 fetched internally when necessary, without adding them to the response. Unknown, duplicate or
 unreadable requested fields fail. Without `fields`, all readable fields are returned. The generated
-table requests visible columns together with the key, revision and workflow state. List and cursor
+table requests visible columns together with the key, revision and workflow state. List
 client rows use `Partial<Model>` because projected properties may be absent; OpenAPI reflects this.
 
 ## Facet counts
