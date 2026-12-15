@@ -1,0 +1,36 @@
+---
+import Clipboard from '@lucide/astro/icons/clipboard';
+import Check from '@lucide/astro/icons/check';
+import {ui, type Lang} from '../i18n';
+interface Props { lang: Lang; }
+const {lang} = Astro.props;
+const text = ui[lang];
+---
+<button type="button" class="copy-code" aria-label={text.copy} title={text.copy} data-pagefind-ignore>
+  <Clipboard size={16}/><Check size={16}/>
+</button>
+<script>
+  import {ui} from '../i18n';
+  const lang = document.documentElement.dataset.lang === 'zh' ? 'zh' : 'en';
+  const text = ui[lang];
+  document.addEventListener('click', async event => {
+    const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>('.copy-code');
+    if (!button) return;
+    const code = button.parentElement?.querySelector('code')?.textContent;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      button.classList.add('is-copied');
+      button.title = text.copied;
+    } catch {
+      button.title = lang === 'zh' ? '复制失败，请手动选择代码' : 'Copy failed. Select the code manually.';
+      button.classList.add('copy-error');
+    }
+    button.setAttribute('aria-label', button.title);
+    window.setTimeout(() => {
+      button.classList.remove('is-copied', 'copy-error');
+      button.title = text.copy;
+      button.setAttribute('aria-label', text.copy);
+    }, 1800);
+  });
+</script>

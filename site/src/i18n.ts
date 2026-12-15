@@ -59,7 +59,7 @@ export const ui = {
     delivery: '交付',
     docs: '文档',
     browseDocs: '浏览文档',
-    linkHeading: '复制本节链接',
+    linkHeading: '本节链接',
     quickStart: '快速开始',
     github: 'GitHub',
   },

@@ -1,6 +1,6 @@
 # AppStruct Next Product Roadmap
 
-> Status: active implementation (Phases A and B are complete; first customer-facing delivery and remaining acceptance boundaries are in section 6)
+> Historical roadmap. For current behavior, see the [agent guide](agent-workflow.md) and [resource queries](data-querying.md) for page numbers and exact totals.
 > Date: 2026-11-05
 > Scope: product work after the M0-M6 technical preview baseline
 

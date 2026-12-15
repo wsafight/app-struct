@@ -1,0 +1,20 @@
+---
+import Box from '@lucide/astro/icons/box';
+import Terminal from '@lucide/astro/icons/square-terminal';
+import Braces from '@lucide/astro/icons/braces';
+import Database from '@lucide/astro/icons/database';
+import Gauge from '@lucide/astro/icons/gauge';
+import Panels from '@lucide/astro/icons/panels-top-left';
+import Layers from '@lucide/astro/icons/layers';
+import Folder from '@lucide/astro/icons/folder-git-2';
+import GitBranch from '@lucide/astro/icons/git-branch';
+
+interface Props { id: string; size?: number; }
+const {id, size = 17} = Astro.props;
+const icons: Record<string, typeof Box> = {
+  start: Box, agent: Terminal, database: Database, data: Braces, application: Panels,
+  platform: Layers, delivery: GitBranch, operations: Gauge, project: Folder,
+};
+const Icon = icons[id];
+---
+<Icon size={size} stroke-width={1.8} aria-hidden="true" />

@@ -2,6 +2,9 @@
 import Search from '@lucide/astro/icons/search';
 import Sun from '@lucide/astro/icons/sun';
 import Moon from '@lucide/astro/icons/moon';
+import Menu from '@lucide/astro/icons/menu';
+import X from '@lucide/astro/icons/x';
+import External from '@lucide/astro/icons/arrow-up-right';
 import BrandMark from './BrandMark.astro';
 import {href} from '../catalog';
 import {githubRepo, ui, type Lang} from '../i18n';
@@ -18,16 +21,14 @@ const homeHref = href('', lang);
 const docsHref = href('docs', lang);
 const startHref = href('start/overview', lang);
 const nav = [
-  {href: `${homeHref}#compiler`, label: text.compiler},
-  {href: `${homeHref}#runtime`, label: text.runtime},
-  {href: `${homeHref}#modules`, label: text.modules},
-  {href: `${homeHref}#delivery`, label: text.delivery},
   {href: docsHref, label: text.docs, current: !home},
+  {href: href('agent/workflow', lang), label: lang === 'zh' ? 'Agent 指南' : 'Agent guide'},
+  {href: href('database/preview', lang), label: 'PostgreSQL'},
   {href: githubRepo, label: text.github, external: true},
 ];
 ---
 <a class="skip-link" href="#main-content">{text.skip}</a>
-<header class="site-header" id="site-header" data-header-theme={home ? 'dark' : undefined}>
+<header class="site-header" id="site-header">
   <div class="site-header-inner">
     <a class="brand-link" href={homeHref} aria-label={text.home}>
       <BrandMark />
@@ -40,31 +41,30 @@ const nav = [
           aria-current={item.current ? 'page' : undefined}
           target={item.external ? '_blank' : undefined}
           rel={item.external ? 'noopener noreferrer' : undefined}
-        >{item.label}</a>
+        >{item.label}{item.external && <External size={14}/>}</a>
       ))}
-      <span class="nav-indicator" aria-hidden="true"></span>
     </nav>
     <div class="header-actions">
-      <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-controls="search-dialog" aria-label={text.search}>
+      <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-controls="search-dialog" aria-label={text.search} title={text.searchDocs}>
         <Search size={15} stroke-width={1.9} />
-        <span class="search-trigger-label">{text.search}</span>
-        <kbd class="search-kbd">⌘K</kbd>
+        <span class="search-trigger-label">{text.searchDocs}</span>
+        <kbd class="search-kbd">/</kbd>
       </button>
-      <button class="icon-button" type="button" data-theme-toggle aria-label={text.theme}>
+      <button class="icon-button" type="button" data-theme-toggle aria-label={text.theme} title={text.theme}>
         <Sun class="icon-sun" size={17} stroke-width={1.75} />
         <Moon class="icon-moon" size={17} stroke-width={1.75} />
       </button>
-      <a class="icon-button language-toggle" href={altHref} aria-label={text.lang} hreflang={lang === 'zh' ? 'en' : 'zh-CN'}>
+      <a class="icon-button language-toggle" href={altHref} aria-label={text.lang} title={text.lang} hreflang={lang === 'zh' ? 'en' : 'zh-CN'}>
         {text.langLabel}
       </a>
       <a class="nav-cta" href={startHref}>{text.quickStart}</a>
-      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label={text.menuOpen}>
-        <span></span><span></span><span></span><span></span>
+      <button class="icon-button menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label={text.menuOpen} title={text.menuOpen}>
+        <Menu size={20}/><X size={20}/>
       </button>
     </div>
   </div>
 </header>
-<div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+<div class="mobile-menu" id="mobile-menu" hidden>
   <nav aria-label={text.mobileNav}>
     {nav.map(item => (
       <a
@@ -74,6 +74,5 @@ const nav = [
       >{item.label}</a>
     ))}
     <a href={startHref}>{text.quickStart}</a>
-    <a href={altHref} hreflang={lang === 'zh' ? 'en' : 'zh-CN'}>{text.lang} ({text.langLabel})</a>
   </nav>
 </div>

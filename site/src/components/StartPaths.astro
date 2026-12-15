@@ -1,0 +1,22 @@
+---
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import GroupIcon from './GroupIcon.astro';
+import {href, pages} from '../catalog';
+import type {Lang} from '../i18n';
+
+interface Props { lang: Lang; }
+const {lang} = Astro.props;
+const paths = ['start/create-project', 'agent/mcp', 'database/preview', 'delivery/deployment']
+  .map(slug => pages.find(page => page.slug === slug)!);
+---
+<section class="start-paths" id="modules">
+  <h2>{lang === 'zh' ? '开发指南' : 'Development guides'}</h2>
+  {paths.map(page => (
+    <a href={href(page.slug, lang)} id={page.group}>
+      <GroupIcon id={page.group} size={19}/>
+      <strong>{page.title[lang]}</strong>
+      <span>{page.description[lang]}</span>
+      <ArrowRight size={17}/>
+    </a>
+  ))}
+</section>
