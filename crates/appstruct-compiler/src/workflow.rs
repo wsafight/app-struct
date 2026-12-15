@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 pub(crate) fn lower_workflow(
     entity: &SurfaceEntity,
     fields: &[FieldIr],
-    known_values: &BTreeSet<String>,
+    known_values: &[crate::surface::SurfaceValueObject],
     auth: &AuthIr,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Option<WorkflowIr> {
@@ -148,7 +148,7 @@ pub(crate) fn lower_workflow(
                 }
             }
             let input = transition.input.as_ref().and_then(|input| {
-                if known_values.contains(&input.value) {
+                if known_values.iter().any(|value| value.name.value == input.value) {
                     Some(format!("app::{}", input.value))
                 } else {
                     diagnostics.push(Diagnostic::error(
@@ -162,7 +162,18 @@ pub(crate) fn lower_workflow(
                     None
                 }
             });
+            let object = known_values.iter().find(|value| transition.input.as_ref().is_some_and(|input|input.value == value.name.value));
+            let mut assign = std::collections::BTreeMap::new();
+            for (target, source) in &transition.assign {
+                let valid_target = fields.iter().any(|field| field.api_name == *target && field.accepts_workflow_input());
+                let valid_source = object.is_some_and(|value| value.fields.iter().any(|field|field.name.value == source.value && field.required && matches!(field.type_name.value.as_str(),"string"|"text")));
+                if !valid_source || !valid_target {
+                    diagnostics.push(Diagnostic::error("AS3093",format!("assign `{target}` requires a nullable, unmanaged text field and a required text input `{}`", source.value), source.span.clone()));
+                }
+                assign.insert(target.clone(),source.value.clone());
+            }
             Some(WorkflowTransitionIr {
+                assign,
                 name: transition.name.value.clone(),
                 from,
                 to: transition.to.value.clone(),

@@ -171,6 +171,7 @@ pub(crate) struct SurfaceWorkflow {
 
 #[derive(Clone, Debug)]
 pub(crate) struct SurfaceWorkflowTransition {
+    pub assign: std::collections::BTreeMap<String, Located<String>>,
     pub name: Located<String>,
     pub from: Vec<Located<String>>,
     pub to: Located<String>,

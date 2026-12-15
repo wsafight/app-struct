@@ -117,14 +117,10 @@ pub(crate) fn build_ir(
         .iter()
         .map(|entity| entity.name.value.clone())
         .collect::<BTreeSet<_>>();
-    let known_values = value_objects
-        .iter()
-        .map(|value| value.name.value.clone())
-        .collect::<BTreeSet<_>>();
     let (mut entities, mut relations, seeds) = lower_entities(
         surface_entities,
         &known_entities,
-        &known_values,
+        &value_objects,
         &features.auth,
         root.tenant.sortable_indexes,
         &mut diagnostics,
@@ -344,7 +340,7 @@ fn validate_entity_graph(
 fn lower_entities(
     surface_entities: Vec<SurfaceEntity>,
     known_entities: &BTreeSet<String>,
-    known_values: &BTreeSet<String>,
+    known_values: &[crate::surface::SurfaceValueObject],
     auth: &AuthIr,
     tenant_sortable_indexes: bool,
     diagnostics: &mut Vec<Diagnostic>,

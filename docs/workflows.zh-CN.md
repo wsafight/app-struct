@@ -33,6 +33,8 @@ entities:
 
 ## 生成契约
 
+转换可用 `input: CloseTicketInput` 和 `assign: { close_reason: reason }` 指定把输入的 `reason` 存入当前记录。来源必须是必填字符串，目标是可空且没有默认值、生成器、掩码或字段权限的 `string` / `text` 字段。只有转换可以写目标列，创建时留空，普通编辑和 CSV 导入不接受此字段。空白和长度不符的输入被拒绝。`before_transition` 可以规范化输入，随后 Policy 检查包含新值的候选记录，状态、赋值和修订号在同一事务提交。
+
 对于表为 `orders` 的实体，生成的后端暴露：
 
 - `GET /api/orders/{id}/_transitions`，返回当前状态、修订以及当前操作者可见的转换。

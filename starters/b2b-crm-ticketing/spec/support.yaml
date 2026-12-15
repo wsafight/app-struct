@@ -1,6 +1,9 @@
 domain: support
 
 value_objects:
+  CloseTicketInput:
+    fields:
+      reason: { type: string, required: true }
   EscalateTicketInput:
     fields:
       ticket_id: { type: uuid, required: true }
@@ -47,6 +50,9 @@ entities:
       description:
         type: text
         max_length: 4000
+      close_reason:
+        type: text
+        max_length: 2000
       attachments:
         type: files
       created_at:
@@ -68,6 +74,8 @@ entities:
         close:
           from: [resolved]
           to: closed
+          input: CloseTicketInput
+          assign: { close_reason: reason }
           access: { role: support_agent }
     charts:
       tickets_by_priority:

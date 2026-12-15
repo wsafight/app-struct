@@ -43,7 +43,7 @@ pub fn validate_app_ir(ir: &AppIr) -> Result<(), IrValidationErrors> {
         "value_objects",
         &mut errors,
     );
-    validate_entities(ir, &entities, &value_objects, &mut errors);
+    validate_entities(ir, &entities, &mut errors);
     if let Err(aggregate_errors) = aggregates::validate_aggregates_indexed(&ir.entities, &entities)
     {
         errors.extend(aggregate_errors.0);
@@ -92,7 +92,6 @@ fn entity_index<'ir>(
 fn validate_entities(
     ir: &AppIr,
     entities: &BTreeMap<&str, &EntityIr>,
-    value_objects: &BTreeSet<&str>,
     errors: &mut Vec<IrValidationError>,
 ) {
     let mut field_ids = BTreeSet::new();
@@ -138,7 +137,7 @@ fn validate_entities(
         for (name, rule) in entity_access(entity) {
             validate_access_rule(rule, entity, &format!("{path}.access.{name}"), errors);
         }
-        validate_workflow(entity, &path, value_objects, errors);
+        validate_workflow(entity, &path, &ir.value_objects, errors);
         validate_indexes(entity, &path, errors);
     }
 }

@@ -41,6 +41,34 @@ pub(super) fn support(
         primary,
     } = context;
     let read_scope = access::member_scope(entity, module, &entity.access.read)?;
+    let mut bindings = Vec::new();
+    for action in &workflow.transitions {
+        let variant = transition_variant(&action.name);
+        let action_name = &action.name;
+        for (target, source) in &action.assign {
+            let column = entity
+                .fields
+                .iter()
+                .find(|field| field.api_name == *target)
+                .expect("validated workflow assignment");
+            let member = parse_ident(&column.rust_name)?;
+            let property = parse_ident(source)?;
+            let minimum = column.validation.min_length.unwrap_or(1).max(1);
+            let maximum = column.validation.max_length.unwrap_or(u64::MAX);
+            bindings.push(quote! {
+                if transition == #action_name {
+                    let WorkflowTransitionInput::#variant(payload) = &input else {
+                        return Err(ApiError::InvalidWorkflowInput("inconsistent transition input".to_owned()));
+                    };
+                    if payload.#property.trim().is_empty() || !(#minimum..=#maximum).contains(&(payload.#property.chars().count() as u64)) {
+                        return Err(ApiError::InvalidWorkflowInput(format!("invalid length for {}",#source)));
+                    }
+                    candidate.#member = Some(payload.#property.clone());
+                }
+            });
+        }
+    }
+    let mutable = (!bindings.is_empty()).then(|| quote! {mut});
     let input_variants = workflow
         .transitions
         .iter()
@@ -279,7 +307,7 @@ pub(super) fn support(
                     #(#target_arms)*
                     _ => return Err(ApiError::UnknownWorkflowTransition),
                 };
-                let candidate = workflow_candidate(&before, target)?;
+                let #mutable candidate = workflow_candidate(&before, target)?;
                 let transition_allowed = match transition {
                     #(#allowed_arms,)*
                     _ => false,
@@ -290,17 +318,14 @@ pub(super) fn support(
                 let mut input = parse_workflow_transition_input(transition, raw_input)?;
                 state.extensions.#hooks()
                     .before_transition(&context, transition, &before, &mut input).await?;
+                #(#bindings)*
                 if !state.extensions.#policy()
                     .can_transition(&context, transition, &before, &input, &candidate).await?
                 {
                     return Err(ApiError::Forbidden);
                 }
-                let mut active = before.clone();
-                active.#field_name = target.to_owned();
-                active.revision = before.revision.checked_add(1)
-                    .ok_or_else(|| sqlx::Error::Protocol("revision overflow".to_owned()))?;
-                validate_candidate(&active)?;
-                let after = active.update(&transaction).await?;
+                validate_candidate(&candidate)?;
+                let after = candidate.update(&transaction).await?;
                 state.extensions.#hooks()
                     .after_transition(&context, transition, &before, &input, &after).await?;
                 #audit
