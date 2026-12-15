@@ -1,4 +1,5 @@
 import type { PageComponentProps } from "../../generated/web/src/generated/registry";
+import { routes } from "../../generated/web/src/generated/routes";
 import { useResourceListController } from "../../generated/web/src/controller";
 import { Link, useSearchParams } from "../../generated/web/src/navigation";
 import { useResourceActor, type ResourceDefinition } from "../../generated/web/src/resource";
@@ -26,7 +27,7 @@ function AssignedList({resource, actorId}: {resource: ResourceDefinition; actorI
     <h1>Assigned to me ({list.total})</h1>
     {list.records.length === 0 && <p>No tickets assigned</p>}
     {list.records.map((record) => <div className="page-heading" key={String(record.id)}>
-      <Link to={`/tickets/${encodeURIComponent(String(record.id))}`}>{String(record.subject)}</Link>
+      <Link to={routes.Ticket.detail(String(record.id))}>{String(record.subject)}</Link>
       <span>{String(record.status)}</span>
       <WorkflowActions resource={resource} id={String(record.id)} />
     </div>)}

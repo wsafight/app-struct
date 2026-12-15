@@ -15,6 +15,7 @@ import {
 import { useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "../navigation";
 import { useAuth } from "../auth/Auth";
+import { GlobalSearch } from "../components/GlobalSearch";
 __AUDIT_RESOURCE_IMPORT__;
 import {
   errorMessage,
@@ -246,6 +247,7 @@ __DASHBOARD_LINK__            {pages.map((page) => (
             <ChevronRight size={14} aria-hidden />
             <strong>{section}</strong>
           </div>
+          <GlobalSearch resources={visibleResources} />
           {auth.user?.roles.length ? (
             <span className="workspace-role">{auth.user.roles.join(", ")}</span>
           ) : null}

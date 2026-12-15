@@ -117,7 +117,7 @@ pub(super) fn search_rule(
     let searchable = entity
         .fields
         .iter()
-        .filter(|field| field.capabilities.searchable)
+        .filter(|field| field.capabilities.searchable && field.mask.is_none())
         .map(|field| -> Result<_, crate::CodegenError> {
             Ok((column_ident(field)?, field.rust_name.as_str()))
         })

@@ -22,6 +22,16 @@ pub(crate) fn plan(ir: &AppIr) -> Vec<Artifact> {
         Artifact::text("web/rsbuild.config.ts", rsbuild_config(), ArtifactKind::Web),
         Artifact::text("web/rstest.config.ts", rstest_config(), ArtifactKind::Web),
         Artifact::text(
+            "web/src/generated/routes.ts",
+            routes_source(ir),
+            ArtifactKind::TypeScript,
+        ),
+        Artifact::text(
+            "web/src/components/GlobalSearch.tsx",
+            include_str!("../templates/web/GlobalSearch.tsx"),
+            ArtifactKind::Web,
+        ),
+        Artifact::text(
             "web/src/generated/resources.ts",
             resources::source(ir),
             ArtifactKind::TypeScript,
@@ -33,6 +43,28 @@ pub(crate) fn plan(ir: &AppIr) -> Vec<Artifact> {
         ),
     ]);
     artifacts
+}
+
+fn routes_source(ir: &AppIr) -> String {
+    let entries = ir.entities.iter().map(|entity| {
+        let name = &entity.rust_name;
+        let table = &entity.table_name;
+        let key = entity.fields.iter().find(|field| field.primary_key).expect("validated primary key");
+        let ty = if matches!(key.ty, appstruct_ir::FieldTypeIr::Integer) { "number" } else { "string" };
+        format!("  {name}: {{\n    list: (query?: URLSearchParams) => listPath({table:?}, query),\n    detail: (id: {ty}) => detailPath({table:?}, id),\n  }},")
+    }).collect::<Vec<_>>().join("\n");
+    format!(
+        r#"export function listPath(slug: string, query?: URLSearchParams) {{
+  return `/${{slug}}${{query?.size ? `?${{query}}` : ""}}`;
+}}
+export function detailPath(slug: string, id: number | string) {{
+  return `/${{slug}}/${{encodeURIComponent(String(id))}}`;
+}}
+export const routes = {{
+{entries}
+}} as const;
+"#
+    )
 }
 
 fn framework_files(ir: &AppIr) -> Vec<(&'static str, String)> {

@@ -31,4 +31,10 @@ test("support agents must enter a reason to close a resolved ticket", async ({ p
   expect(new URL(page.url()).searchParams.get("filter[account_id]")).toBeTruthy();
   await page.goBack();
   await expect(related).toBeVisible();
+  await page.getByRole("button", {name: "Search resources"}).click();
+  const search = page.getByRole("searchbox", {name: "Search resources"});
+  await search.fill("Browser request");
+  await search.press("Enter");
+  await page.getByRole("dialog").getByRole("link", {name: "Browser request"}).click();
+  await expect(page).toHaveURL(new RegExp(`/tickets/${ticket}$`));
 });

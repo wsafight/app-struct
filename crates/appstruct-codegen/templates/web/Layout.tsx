@@ -2,6 +2,7 @@ import { AppBrand, t, uiText } from "../ui";
 import { ChevronRight, LayoutDashboard, Table2 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "../navigation";
 import { type ResourceDefinition, useVisibleResources } from "../resource";
+import { GlobalSearch } from "../components/GlobalSearch";
 
 export function Layout({
   resources,
@@ -44,6 +45,7 @@ __DASHBOARD_LINK__          {visibleResources.map((resource) => (
       </aside>
       <div className="workspace">
         <header className="topbar">
+          <GlobalSearch resources={visibleResources} />
           <div className="workspace-breadcrumb">
             <span>{uiText("workspace")}</span>
             <ChevronRight size={14} aria-hidden />
