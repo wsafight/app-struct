@@ -9,6 +9,19 @@ test("support agents must enter a reason to close a resolved ticket", async ({ p
   const ticket = process.env.CRM_TEST_TICKET;
   await page.getByRole("link", { name: "Assigned to me" }).click();
   await expect(page.getByRole("heading", {name: "Assigned to me (1)"})).toBeVisible();
+  let sent = 0;
+  await page.route("**/api/commands/escalate-ticket", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.continue();
+    sent++;
+    expect(route.request().postDataJSON()).toEqual({ticket_id: ticket, reason: "Partner outage"});
+    await route.fulfill({json: {incident_id:"INC-42", status:"accepted"}});
+  });
+  await page.getByText("External escalation", {exact:true}).click();
+  await page.getByLabel("Escalation reason").fill("Partner outage");
+  await page.getByRole("button", {name:"Send to incident desk"}).click();
+  await expect(page.getByText("External incident INC-42 · accepted")).toBeVisible();
+  await expect(page.getByText("resolved", {exact:true})).toBeVisible();
+  expect(sent).toBe(1);
   await expect(page.getByRole("button", {name: "Close", exact: true})).toBeVisible();
   await page.goto(`/tickets/${ticket}`);
   await page.getByRole("button", { name: "Close", exact: true }).click();
