@@ -54,6 +54,13 @@ struct Cli {
 enum Command {
     #[command(about = "Locate a business object, its source, access rules and direct dependencies")]
     Context { object: String },
+    #[command(about = "Compare the candidate project to a baseline project without writing")]
+    Plan {
+        #[arg(long)]
+        baseline: PathBuf,
+        #[arg(long)]
+        expect: Option<String>,
+    },
     /// Explain declared resource and field access for a sample actor.
     Access {
         #[command(subcommand)]
@@ -185,6 +192,9 @@ fn run(cli: Cli) -> ExitCode {
     };
 
     match cli.command {
+        Command::Plan { baseline, expect } => {
+            agent::output(agent::plan::run(&project, &baseline, expect.as_deref()))
+        }
         Command::Context { object } => agent::output(agent::context(&project, &object)),
         Command::Init(_) | Command::Schema | Command::Capabilities | Command::Mcp => {
             unreachable!()

@@ -4,6 +4,8 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::process::ExitCode;
 
+pub(crate) mod plan;
+
 pub(crate) type Response = Result<Value, Value>;
 
 pub(crate) fn output(response: Response) -> ExitCode {

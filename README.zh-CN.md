@@ -62,6 +62,7 @@ AppStruct 内置**零外部依赖的 stdio MCP Server**（`appstruct mcp`），�
 
 **暴露的 MCP 工具：**
 
+- `appstruct_plan` — 在候选项目运行 `appstruct plan --baseline ../baseline --format json`，基线为独立项目目录。用 `--expect <plan_id>` 复核两份 Spec，变化时返回 `stale_plan`。角色增减只比较单角色下可确定的声明；所有者、复合策略、手写逻辑仍须运行验证。不会写文件或连接数据库。
 - `appstruct_context` — 对应 `appstruct context Ticket.close`，按 `Ticket`、`Ticket.subject`、`commands.EscalateTicket`、`queries.<名称>`、`pages.<名称>` 定位声明和依赖。`runtime_policy: not_evaluated` 表示未执行自定义授权。
 - `appstruct_schema` — 获取 Draft 2020-12 App Spec JSON Schema（支持按 `section` 过滤）
 - `appstruct_check` — 校验 Spec、IR 与用户扩展符号，返回结构化诊断信息

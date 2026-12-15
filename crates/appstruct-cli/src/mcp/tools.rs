@@ -22,6 +22,16 @@ pub(super) fn handle_tool_call(
         .unwrap_or_else(|| json!({}));
 
     let (payload, is_error) = match name {
+        "appstruct_plan" => match resolve_project(&arguments, default_project).and_then(|project| {
+            let baseline = arguments["baseline"]
+                .as_str()
+                .filter(|name| !name.is_empty())
+                .ok_or_else(|| json!({"error":"baseline_required"}))?;
+            crate::agent::plan::run(&project, Path::new(baseline), arguments["expect"].as_str())
+        }) {
+            Ok(result) => (result, false),
+            Err(error) => (error, true),
+        },
         "appstruct_context" => {
             match resolve_project(&arguments, default_project).and_then(|project| {
                 crate::agent::context(&project, arguments["object"].as_str().unwrap_or_default())

@@ -3,6 +3,11 @@ use serde_json::{Value, json};
 pub(super) fn tool_definitions() -> Value {
     json!([
         {
+            "name":"appstruct_plan",
+            "description":"Preview changes between baseline and candidate project directories. Pass the previous plan_id as expect to detect stale plans.",
+            "inputSchema":{"type":"object","required":["baseline"],"properties":{"project":{"type":"string"},"baseline":{"type":"string"},"expect":{"type":"string"}}}
+        },
+        {
             "name": "appstruct_context",
             "description":"Find an entity, field, workflow transition, page, query or command and its editable source.",
             "inputSchema":{"type":"object","required":["object"],"properties":{"project":{"type":"string"},"object":{"type":"string","examples":["Ticket.close","Ticket.subject","commands.EscalateTicket"]}}}
