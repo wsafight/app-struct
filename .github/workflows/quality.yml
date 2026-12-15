@@ -80,17 +80,32 @@ jobs:
           for script in scripts/*.sh; do bash -n "$script"; done
           bash scripts/test-e2e-cleanup.sh
           bash scripts/test-template-build.sh
-      - name: Install cargo-deny and cargo-machete
-        if: inputs.full || inputs.run_cargo_audit
+
+  cargo-audit:
+    name: Rust dependency checks
+    if: inputs.full || inputs.run_cargo_audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+        with:
+          node: 'false'
+      - name: Install verified cargo-deny and cargo-machete binaries
+        working-directory: ${{ runner.temp }}
         run: |
-          curl -fsSL https://github.com/cargo-bins/cargo-binstall/releases/download/v1.17.0/cargo-binstall-x86_64-unknown-linux-musl.tgz -o cargo-binstall.tgz
-          tar -xzf cargo-binstall.tgz
-          ./cargo-binstall --no-confirm --version 0.20.2 cargo-deny
-          ./cargo-binstall --no-confirm cargo-machete
-      - if: inputs.full || inputs.run_cargo_audit
-        run: cargo deny check
-      - if: inputs.full || inputs.run_cargo_audit
-        run: cargo machete
+          install_tool() {
+            local repo="$1" tool="$2" version="$3" checksum="$4"
+            local archive="$tool-$version-x86_64-unknown-linux-musl.tar.gz"
+            curl -fsSL --retry 3 "https://github.com/$repo/releases/download/$version/$archive" -o "$archive"
+            printf '%s  %s\n' "$checksum" "$archive" | sha256sum -c -
+            tar -xzf "$archive" "${archive%.tar.gz}/$tool"
+            install -m 755 "${archive%.tar.gz}/$tool" "$HOME/.cargo/bin/$tool"
+          }
+          install_tool EmbarkStudios/cargo-deny cargo-deny 0.20.2 9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f
+          install_tool bnjbvr/cargo-machete cargo-machete v0.10.1 785d381985140ffa172246d82089adeb7f2eb9c774d961c48f77a4494023afb5
+      - run: cargo deny check
+      - run: cargo machete
 
   templates:
     name: Template (${{ matrix.template }})

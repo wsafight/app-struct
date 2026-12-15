@@ -90,8 +90,6 @@ dependencies = [
  "appstruct-contracts",
  "appstruct-ir",
  "appstruct-migrate",
- "appstruct-module-sdk",
- "base64 0.23.1",
  "clap",
  "ctrlc",
  "dotenvy",
@@ -105,7 +103,6 @@ dependencies = [
  "similar",
  "tempfile",
  "toml",
- "url",
  "uuid",
 ]
 
@@ -141,7 +138,6 @@ dependencies = [
  "appstruct-core",
  "appstruct-ir",
  "appstruct-module-sdk",
- "base64 0.23.1",
  "jsonschema",
  "minijinja",
  "saphyr-parser",
@@ -198,9 +194,7 @@ name = "appstruct-module-sdk"
 version = "0.2.0"
 dependencies = [
  "appstruct-contracts",
- "appstruct-core",
  "serde",
- "serde_json",
 ]
 
 [[package]]
