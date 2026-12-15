@@ -68,7 +68,7 @@ entities:
         close:
           from: [resolved]
           to: closed
-          access: { authenticated: true }
+          access: { role: support_agent }
     charts:
       tickets_by_priority:
         label: Tickets by Priority
