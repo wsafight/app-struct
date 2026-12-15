@@ -31,6 +31,7 @@ FROM node-tools AS web-builder
 WORKDIR /web
 COPY --from=generator /workspace/examples/saas-demo/generated/web ./generated/web
 COPY examples/saas-demo/app/web ./app/web
+RUN ln -s generated/web/node_modules node_modules
 WORKDIR /web/generated/web
 RUN pnpm install --frozen-lockfile && pnpm run build
 
