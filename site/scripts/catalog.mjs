@@ -290,6 +290,11 @@ export const pages = [
     description: {en: 'Review supported read and write behavior for the current format.', zh: '查看当前格式支持的读写规则。'},
   },
   {
+    source: 'docs/roadmap.md', slug: 'project/product-roadmap', group: 'project',
+    title: {en: 'Product roadmap', zh: '产品路线图'},
+    description: {en: 'Proposed priorities, delivery order, and acceptance scenarios for user pilots.', zh: '下一阶段的产品优先级、建议交付顺序和用户试点验收目标。'},
+  },
+  {
     source: 'docs/next-product-roadmap.md', slug: 'project/roadmap', group: 'project',
     title: {en: 'Roadmap archive', zh: '路线图归档'},
     description: {en: 'Historical priorities and acceptance criteria for the technical preview.', zh: '技术预览阶段的产品计划与验收记录。'},

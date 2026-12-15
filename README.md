@@ -174,7 +174,7 @@ Every guide is maintained in English and Simplified Chinese (`*.zh-CN.md`). Prev
 - **Business Logic & UI**: [Workflows](docs/workflows.md) · [Bulk Operations](docs/bulk-operations.md) · [Headless Controllers](docs/headless-controller.md) · [Reports](docs/reports.md) · [Activity](docs/activity.md)
 - **Platform Modules**: [Auth & OAuth/OIDC](docs/oauth-oidc.md) · [Invitations](docs/organization-invitations.md) · [Personal API Tokens](docs/personal-api-tokens.md) · [Webhooks](docs/webhooks.md) · [Schedules](docs/schedules.md) · [Realtime](docs/realtime.md) · [Billing](docs/billing.md)
 - **Deployment & Ops**: [Deployment](docs/deployment.md) · [Migration Lint](docs/migration-lint.md) · [Admin Console](docs/admin-console.md) · [Observability](docs/observability.md) · [CI Quality Gates](docs/continuous-integration.md)
-- **Architecture & Roadmap**: [Next Product Roadmap](docs/next-product-roadmap.md) · [Product Requirements](PRODUCT.en.md) · [Technical Design](TECHNICAL_DESIGN.en.md)
+- **Architecture & Roadmap**: [Product Roadmap](docs/roadmap.md) · [Roadmap Archive](docs/next-product-roadmap.md) · [Product Requirements](PRODUCT.en.md) · [Technical Design](TECHNICAL_DESIGN.en.md)
 
 ---
 

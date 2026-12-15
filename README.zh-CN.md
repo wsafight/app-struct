@@ -179,7 +179,7 @@ appstruct preset show [--expanded]                    # 查看锁定预设配置
 - **业务逻辑与 UI**：[实体工作流](docs/workflows.zh-CN.md) · [批量操作](docs/bulk-operations.zh-CN.md) · [无头控制器](docs/headless-controller.zh-CN.md) · [报表](docs/reports.zh-CN.md) · [记录动态](docs/activity.zh-CN.md)
 - **平台模块**：[OAuth 与 OIDC](docs/oauth-oidc.zh-CN.md) · [组织邀请](docs/organization-invitations.zh-CN.md) · [个人 API Token](docs/personal-api-tokens.zh-CN.md) · [签名 Webhook](docs/webhooks.zh-CN.md) · [定时任务](docs/schedules.zh-CN.md) · [实时事件](docs/realtime.zh-CN.md) · [计费模块](docs/billing.zh-CN.md)
 - **部署与运维**：[部署指南](docs/deployment.zh-CN.md) · [迁移 Lint](docs/migration-lint.zh-CN.md) · [运维控制台](docs/admin-console.zh-CN.md) · [可观测性](docs/observability.zh-CN.md) · [CI 质量门禁](docs/continuous-integration.zh-CN.md)
-- **架构与路线图**：[产品路线图](docs/next-product-roadmap.zh-CN.md) · [产品基线](PRODUCT.md) · [技术设计](TECHNICAL_DESIGN.md)
+- **架构与路线图**：[产品路线图](docs/roadmap.zh-CN.md) · [历史路线图](docs/next-product-roadmap.zh-CN.md) · [产品基线](PRODUCT.md) · [技术设计](TECHNICAL_DESIGN.md)
 
 ---
 
