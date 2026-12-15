@@ -17,8 +17,6 @@ export function reportDrilldown(
   if (!group || (group.includes(".") && value == null)) return undefined;
   const next = new URLSearchParams(parameters);
   next.delete("page");
-  next.delete("cursor");
-  next.delete("direction");
   next.delete("summary");
   if (group.includes(".")) {
     next.set(`filter[${group}]`, String(value));

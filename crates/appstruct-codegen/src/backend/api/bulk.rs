@@ -141,7 +141,7 @@ fn trash_handler(context: &BulkContext<'_>) -> TokenStream {
             if !state.extensions.#policy().can_list(&context).await? {
                 return Err(access_denied(&context));
             }
-            if query.direction.is_some() || query.cursor.is_some() || query.limit.is_some() || query.count.is_some() || query.sort.is_some() || query.q.is_some() || !query.filters.is_empty() {
+            if query.sort.is_some() || query.q.is_some() || query.expression.is_some() || query.fields.is_some() || !query.filters.is_empty() {
                 return Err(ApiError::InvalidQuery(
                     "trash only supports `page` and `page_size` pagination".to_owned()
                 ));
@@ -169,7 +169,7 @@ fn trash_handler(context: &BulkContext<'_>) -> TokenStream {
             snapshot.commit().await?;
             Ok(Json(ListResponse {
                 data,
-                meta: ListMeta::Page { page, page_size, total, total_exact: None },
+                meta: ListMeta { page, page_size, total },
             }))
         }
     }

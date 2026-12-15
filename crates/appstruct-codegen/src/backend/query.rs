@@ -91,9 +91,6 @@ pub(super) fn list_support(
             let select = filtered_select(&state, &context, &query).await?;
             let fields = selected_fields(&context, query.fields.as_deref())?;
             let order = crate::database::resource_order::<#module::Model>(query.sort.as_deref(), |name| field_read_allowed(&context, name))?;
-            if query.cursor.is_some() || query.limit.is_some() || query.direction.is_some() || query.count.is_some() {
-                return Err(ApiError::InvalidQuery("use page and page_size for exact pagination".to_owned()));
-            }
             let page = query.page.unwrap_or(1);
             let page_size = query.page_size.unwrap_or(25);
             if !list_page_is_valid(page, page_size) {
@@ -109,7 +106,7 @@ pub(super) fn list_support(
                     Ok::<_, ApiError>(value)
                 }).collect::<Result<Vec<_>, _>>()?;
             snapshot.commit().await?;
-            Ok(Json(ListResponse { data, meta: ListMeta::Page { page, page_size, total, total_exact: None } }))
+            Ok(Json(ListResponse { data, meta: ListMeta { page, page_size, total } }))
         }
     })
 }

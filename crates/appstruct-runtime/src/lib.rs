@@ -49,10 +49,9 @@ pub use query::{
 };
 pub use resource::{
     BulkDeleteInput, BulkFailure, BulkResult, BulkUpdateInput, CSV_EXPORT_PAGE_SIZE, CsvError,
-    DEFAULT_BOUNDED_LIST_COUNT, ListMeta, ListQuery, ListResponse, MAX_BULK_ITEMS,
-    MAX_CSV_EXPORT_ROWS, MAX_CSV_IMPORT_ROWS, bulk_failure, bulk_request_size_is_valid, csv_cell,
-    csv_escape, csv_json_value, decode_cursor, encode_cursor, parse_csv_rows, parse_revision_etag,
-    revision_etag,
+    ListMeta, ListQuery, ListResponse, MAX_BULK_ITEMS, MAX_CSV_EXPORT_ROWS, MAX_CSV_IMPORT_ROWS,
+    bulk_failure, bulk_request_size_is_valid, csv_cell, csv_escape, csv_json_value, decode_cursor,
+    encode_cursor, parse_csv_rows, parse_revision_etag, revision_etag,
 };
 pub use supervisor::{
     BackgroundTaskExit, BackgroundTaskExitKind, BackgroundTaskObserver, SupervisedTaskHandle,

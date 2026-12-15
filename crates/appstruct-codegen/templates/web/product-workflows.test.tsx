@@ -353,14 +353,14 @@ describe("bulk review and retry", () => {
       },
     );
     act(() => result.current.setBulkValue("9007199254740993"));
-    act(() => result.current.bulkUpdate());
+    await act(() => result.current.bulkUpdate());
     expect(model.api.bulkUpdate).not.toHaveBeenCalled();
     await act(() => result.current.execute());
     expect(model.api.bulkUpdate).toHaveBeenCalledWith({
       ids: ["a", "b"],
       patch: { amount: "9007199254740993" },
       expected_revisions: { a: 1, b: 2 },
-    });
+    }, expect.any(String));
     rerender({ selected: {} });
     expect(result.current.outcome?.result.failed[0].id).toBe("b");
     await act(() => result.current.reviewRetry());
@@ -370,7 +370,9 @@ describe("bulk review and retry", () => {
       ids: ["b"],
       patch: { amount: "9007199254740993" },
       expected_revisions: { b: 9 },
-    });
+    }, expect.any(String));
+    const calls = rs.mocked(model.api.bulkUpdate).mock.calls;
+    expect(calls[0][1]).not.toBe(calls[1][1]);
   });
 });
 

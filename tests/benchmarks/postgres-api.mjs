@@ -147,11 +147,11 @@ const offsetList = async (i) => {
   assert.equal(data.meta.total, rows);
   assert(data.data.every((entry) => entry.tenant_id === alpha));
 };
-const cursorPage = await json("/api/entries/?limit=25", { headers });
-const cursorList = async () => {
-  const params = new URLSearchParams({ limit: "25" });
-  if (cursorPage.meta.next_cursor) params.set("cursor", cursorPage.meta.next_cursor);
-  const data = await json(`/api/entries/?${params}`, { headers });
+const secondPage = async () => {
+  const data = await json("/api/entries/?page=2&page_size=25", { headers });
+  assert(data.meta.total >= rows);
+  assert.equal(data.meta.page, data.meta.total > 25 ? 2 : 1);
+  assert.equal(data.data.length, Math.min(25, data.meta.total - (data.meta.page - 1) * 25));
   assert(data.data.length > 0 && data.data.every((entry) => entry.tenant_id === alpha));
 };
 const aggregateCount = async () => {
@@ -178,7 +178,7 @@ const auditedCrud = (prefix) => async (i) => {
 };
 for (const concurrency of concurrencies) {
   await phase("offset_list", concurrency, offsetList);
-  await phase("cursor_list", concurrency, cursorList);
+  await phase("second_page", concurrency, secondPage);
   await phase("aggregate_count", concurrency, aggregateCount);
   await phase("read", concurrency, read);
   await phase("audited_crud", concurrency, auditedCrud(`write-c${concurrency}`));
@@ -191,7 +191,7 @@ await sustainedPhase("mixed_sustained", Math.max(...concurrencies), mixedSeconds
     case 2: return aggregateCount();
     case 3:
     case 4:
-    case 5: return cursorList();
+    case 5: return secondPage();
     default: return read();
   }
 });

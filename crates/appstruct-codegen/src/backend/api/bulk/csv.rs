@@ -13,7 +13,7 @@ pub(super) fn export(_entity: &EntityIr, context: &BulkContext<'_>) -> TokenStre
             use axum::response::IntoResponse as _;
             use sift_query::SearchEntity as _;
             use futures_util::TryStreamExt as _;
-            if query.page.is_some() || query.page_size.is_some() || query.cursor.is_some() || query.limit.is_some() || query.direction.is_some() {
+            if query.page.is_some() || query.page_size.is_some() {
                 return Err(ApiError::InvalidQuery("CSV exports the complete filtered result; pagination is not accepted".to_owned()));
             }
             let context = state.context(&headers).await?;
