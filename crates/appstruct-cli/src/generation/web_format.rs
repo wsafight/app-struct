@@ -163,16 +163,15 @@ fn prettier_path(formatter: &Path) -> PathBuf {
 
 fn formatted(artifact: &Artifact) -> bool {
     artifact.kind == ArtifactKind::TypeScript
-        || matches!(
-            artifact.relative_path.to_str(),
-            Some(
-                "web/src/app/App.tsx"
-                    | "web/src/app/PageRoutes.tsx"
-                    | "web/src/app/Layout.tsx"
-                    | "web/src/report/ReportPage.tsx"
-                    | "web/src/pages/ResourceDetail.tsx"
-            )
-        )
+        || (artifact.kind == ArtifactKind::Web
+            && artifact.relative_path.starts_with("web")
+            && matches!(
+                artifact
+                    .relative_path
+                    .extension()
+                    .and_then(|ext| ext.to_str()),
+                Some("js" | "ts" | "tsx" | "css")
+            ))
 }
 
 fn format_cache_key(artifact: &Artifact, formatter_identity: &str) -> [u8; 32] {
@@ -271,7 +270,7 @@ mod tests {
     }
 
     #[test]
-    fn formats_only_ir_driven_web_sources() {
+    fn formats_web_sources_but_not_dependency_files() {
         assert!(formatted(&artifact(
             "web/src/generated/client.ts",
             ArtifactKind::TypeScript,
@@ -296,9 +295,16 @@ mod tests {
             "web/src/pages/ResourceDetail.tsx",
             ArtifactKind::Web,
         )));
-        assert!(!formatted(&artifact(
+        for path in [
             "web/src/pages/ResourceList.tsx",
-            ArtifactKind::Web,
+            "web/src/dashboard/DashboardPage.tsx",
+            "web/src/tenant.test.ts",
+        ] {
+            assert!(formatted(&artifact(path, ArtifactKind::Web)));
+        }
+        assert!(!formatted(&artifact(
+            "web/pnpm-lock.yaml",
+            ArtifactKind::Web
         )));
     }
 

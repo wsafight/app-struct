@@ -92,13 +92,13 @@ jobs:
             echo "cargo_deps=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$FILES" = "ALL" ] || has_match '^(site/|docs/|README(\.zh-CN)?\.md|PRODUCT(\.en)?\.md|TECHNICAL_DESIGN(\.en)?\.md|package\.json|pnpm-lock\.yaml)'; then
+          if [ "$FILES" = "ALL" ] || has_match '^(site/|docs/|README(\.zh-CN)?\.md|PRODUCT(\.en)?\.md|TECHNICAL_DESIGN(\.en)?\.md|package\.json|pnpm-(lock|workspace)\.yaml)'; then
             echo "docs=true" >> "$GITHUB_OUTPUT"
           else
             echo "docs=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$FILES" = "ALL" ] || has_match '^(crates/(appstruct-cli|appstruct-codegen|appstruct-compiler|appstruct-ir|appstruct-migrate|appstruct-runtime)/|scripts/(run|test)-template-build\.sh)'; then
+          if [ "$FILES" = "ALL" ] || has_match '^(crates/|starters/|examples/saas-demo/|docker/demo/|docker-compose\.demo\.yaml|Cargo\.(toml|lock)|rust-toolchain\.toml|scripts/(run|test)-template-build\.sh|\.github/(workflows/(ci|quality)\.yml|actions/))'; then
             echo "templates=true" >> "$GITHUB_OUTPUT"
           else
             echo "templates=false" >> "$GITHUB_OUTPUT"

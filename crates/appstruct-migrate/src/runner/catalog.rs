@@ -68,9 +68,41 @@ pub(super) fn detect(
     compare_unique_constraints(expected, &actual_unique_constraints, &mut issues);
     compare_indexes(expected, &actual_indexes, &mut issues);
     compare_foreign_keys(expected, &actual_foreign_keys, &mut issues);
+    compare_tenant_rls(client, expected, &mut issues)?;
     issues.sort();
     issues.dedup();
     Ok(issues)
+}
+
+fn compare_tenant_rls(
+    client: &mut impl GenericClient,
+    expected: &DatabaseSchema,
+    issues: &mut Vec<String>,
+) -> Result<(), MigrationError> {
+    if expected.rls_tables.is_empty() {
+        return Ok(());
+    }
+    let rows = client.query(
+        r"SELECT relation.relname AS table_name, relation.relrowsecurity AND relation.relforcerowsecurity AS enforced,
+          policy.polcmd = '*' AND policy.polpermissive AND policy.polroles = ARRAY[0::oid]
+          AND pg_get_expr(policy.polqual, relation.oid) = pg_get_expr(policy.polwithcheck, relation.oid)
+          AND pg_get_expr(policy.polqual, relation.oid) = $1 AS matches_policy
+        FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+        LEFT JOIN pg_policy policy ON policy.polrelid = relation.oid
+            AND policy.polname = ('rls_tenant_' || relation.relname)::name
+        WHERE namespace.nspname = current_schema() AND relation.relname::text = ANY($2)",
+        &[&"(tenant_id = (NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text))::uuid)", &expected.rls_tables],
+    ).map_err(|error| database_error("cannot inspect tenant RLS", &error))?;
+    for row in rows {
+        let table = catalog_string(&row, "table_name")?;
+        if !row.get::<_, bool>("enforced") {
+            issues.push(format!("tenant RLS is not enforced on `{table}`"));
+        }
+        if row.get::<_, Option<bool>>("matches_policy") != Some(true) {
+            issues.push(format!("missing or changed tenant RLS policy on `{table}`"));
+        }
+    }
+    Ok(())
 }
 
 fn compare_indexes(

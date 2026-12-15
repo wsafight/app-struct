@@ -1,25 +1,37 @@
 # syntax=docker/dockerfile:1.7
 
-FROM rust:1-bookworm AS rust-builder
+FROM node:24-bookworm-slim AS node-tools
+RUN npm install --global pnpm@11.25.0
+
+FROM rust:1.99.0-bookworm AS generator
 WORKDIR /workspace
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates ./crates
-COPY examples/saas-demo ./examples/saas-demo
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/workspace/target \
     cargo build --release --locked -p appstruct-cli \
     && cp /workspace/target/release/appstruct /tmp/appstruct
+COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-tools /usr/local/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm
+RUN ln -s /usr/local/lib/node_modules/pnpm/bin/pnpm.mjs /usr/local/bin/pnpm \
+    && pnpm --version && rustup component add rustfmt
+COPY examples/saas-demo/appstruct.yaml examples/saas-demo/appstruct.lock ./examples/saas-demo/
+COPY examples/saas-demo/spec ./examples/saas-demo/spec
+COPY examples/saas-demo/app ./examples/saas-demo/app
+RUN /tmp/appstruct --project examples/saas-demo generate
+
+FROM generator AS rust-builder
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/workspace/examples/saas-demo/target \
     CARGO_TARGET_DIR=/workspace/examples/saas-demo/target \
     cargo build --release --manifest-path examples/saas-demo/generated/server/Cargo.toml \
     && cp /workspace/examples/saas-demo/target/release/appstruct-generated-server /tmp/appstruct-generated-server
 
-FROM node:22-bookworm-slim AS web-builder
+FROM node-tools AS web-builder
 WORKDIR /web
-RUN corepack enable
-COPY examples/saas-demo/generated/web ./generated/web
+COPY --from=generator /workspace/examples/saas-demo/generated/web ./generated/web
 COPY examples/saas-demo/app/web ./app/web
+RUN ln -s generated/web/node_modules node_modules
 WORKDIR /web/generated/web
 RUN pnpm install --frozen-lockfile && pnpm run build
 

@@ -17,7 +17,7 @@ pub use introspection::{
     IntrospectedColumn, IntrospectedForeignKey, IntrospectedIndex, IntrospectedSchema,
     IntrospectedTable, IntrospectedView, inspect_database_schema,
 };
-pub use lint::{LintSeverity, MigrationLint, lint_plan};
+pub use lint::{LintSeverity, MigrationLint, change_label, lint_plan};
 pub use runner::{
     ApplyReport, BaselineStatus, DriftStatus, MigrationError, MigrationStatus, apply_project,
     baseline_project, connect_database, inspect_baseline, inspect_schema_structure,

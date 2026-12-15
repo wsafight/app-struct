@@ -9,6 +9,8 @@ Multi-tenant AI product workbench starter built on the `appstruct/saas` preset (
 - **Computed Summary & Operational Dashboard**: `GenerationRun.summary_label` + `GET /api/dashboard` combining run status and dataset distribution charts.
 
 ## Quickstart
+Set the worker URL and secret in your environment. The managed database uses Docker Compose.
+
 ```bash
 export AI_WORKER_URL=http://127.0.0.1:8080/infer
 export AI_WORKER_HMAC_SECRET=dev-secret

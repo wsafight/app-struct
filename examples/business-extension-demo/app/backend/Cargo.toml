@@ -7,6 +7,6 @@ publish = false
 
 [dependencies]
 appstruct-generated-backend = { path = "../../generated/backend" }
-uuid = { version = "=1.28.0", features = ["v7"] }
+uuid = { version = "=1.29.3", features = ["v7"] }
 tracing = "=0.1.44"
 async-trait = "=0.1.92"

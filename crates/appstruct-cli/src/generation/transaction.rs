@@ -253,6 +253,20 @@ fn write_staging(
 }
 
 fn preserve_cargo_locks(root: &Path, staging: &Path) -> io::Result<()> {
+    let backend_unchanged = [
+        "backend",
+        "backend/runtime",
+        "backend/core",
+        "backend/contracts",
+    ]
+    .iter()
+    .all(|package| {
+        let path = Path::new(package).join("Cargo.toml");
+        fs::read(root.join(&path)).ok() == fs::read(staging.join(path)).ok()
+    });
+    if !backend_unchanged {
+        return Ok(());
+    }
     for package in ["backend", "server"] {
         let source = root.join(package).join("Cargo.lock");
         let manifest_unchanged = fs::read(root.join(package).join("Cargo.toml"))

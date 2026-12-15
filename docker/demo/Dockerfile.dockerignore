@@ -1,0 +1,13 @@
+**
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/**
+!examples/saas-demo/appstruct.yaml
+!examples/saas-demo/appstruct.lock
+!examples/saas-demo/spec/**
+!examples/saas-demo/app/**
+!docker/demo/**
+**/target
+**/node_modules
+**/.env

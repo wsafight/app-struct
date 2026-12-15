@@ -171,7 +171,7 @@ fn generated_web_uses_the_tanstack_runtime() {
     assert!(package.contains("@tanstack/react-router"));
     assert!(package.contains("@tanstack/react-table"));
     assert!(package.contains("@tanstack/react-form"));
-    assert!(package.contains("\"recharts\": \"3.10.1\""));
+    assert!(package.contains("\"recharts\": \"3.11.2\""));
     assert!(package.contains("typescript-eslint"));
     assert!(package.contains("@testing-library/react"));
     assert!(package.contains("happy-dom"));

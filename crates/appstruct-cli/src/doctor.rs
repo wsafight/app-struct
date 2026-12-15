@@ -4,7 +4,6 @@ use serde::Serialize;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
-const MIN_RUST_VERSION: (u64, u64, u64) = (1, 89, 0);
 const MIN_PNPM_VERSION: (u64, u64, u64) = (9, 0, 0);
 
 #[derive(Debug, Serialize)]
@@ -43,9 +42,10 @@ pub(crate) fn run(project: &Path, json: bool) -> ExitCode {
             );
         }
     };
+    let minimum_rust = parse_semver(env!("CARGO_PKG_RUST_VERSION"));
     let mut checks = vec![
-        tool("rustc", &["--version"], Some(MIN_RUST_VERSION)),
-        tool("cargo", &["--version"], Some(MIN_RUST_VERSION)),
+        tool("rustc", &["--version"], minimum_rust),
+        tool("cargo", &["--version"], minimum_rust),
         tool("rustfmt", &["--version"], None),
         tool("cargo", &["clippy", "--version"], None),
         tool("pnpm", &["--version"], Some(MIN_PNPM_VERSION)),
@@ -205,7 +205,7 @@ fn next_step(checks: &[DoctorCheck]) -> &'static str {
         None => "Run appstruct dev to start the application.",
         Some(check) => match check.name.as_str() {
             "rustc" | "cargo" | "rustfmt" | "clippy" => {
-                "Run rustup toolchain install stable --component clippy,rustfmt (Rust >= 1.89), then appstruct doctor."
+                "Install the project's Rust toolchain with clippy and rustfmt, then run appstruct doctor."
             }
             "pnpm" => "Install pnpm >= 9.0.0, then run appstruct doctor.",
             "compose.yaml" => {
@@ -257,7 +257,9 @@ mod tests {
 
     #[test]
     fn tool_check_covers_success_and_missing_binaries() {
-        let rustc = tool("rustc", &["--version"], Some(MIN_RUST_VERSION));
+        let minimum = parse_semver(env!("CARGO_PKG_RUST_VERSION"));
+        assert_eq!(minimum, Some((1, 99, 0)));
+        let rustc = tool("rustc", &["--version"], minimum);
         assert_eq!(rustc.name, "rustc");
         assert!(rustc.ok);
         assert_eq!(parse_semver("rustc 1.99.0 (b940084d7)"), Some((1, 99, 0)));

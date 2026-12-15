@@ -28,6 +28,7 @@ pub fn migration_sql(plan: &MigrationPlan) -> Result<String, String> {
     let mut statements = vec![generated_header()];
     for planned in &plan.changes {
         statements.push(match &planned.change {
+            SchemaChange::EnableTenantRls { table } => appstruct_schema::sql::rls_policy(table),
             SchemaChange::AddTable { table } => appstruct_schema::sql::create_table(table),
             SchemaChange::AddColumn { table, column } => format!(
                 "ALTER TABLE {} ADD COLUMN {};\n",
@@ -43,7 +44,8 @@ pub fn migration_sql(plan: &MigrationPlan) -> Result<String, String> {
             SchemaChange::AddIndex { index } => add_index(index),
             SchemaChange::AddSeed { seed } => add_seed(seed),
             SchemaChange::AddForeignKey { foreign_key } => add_foreign_key(foreign_key),
-            SchemaChange::RemoveTable { .. }
+            SchemaChange::DisableTenantRls { .. }
+            | SchemaChange::RemoveTable { .. }
             | SchemaChange::RenameTable { .. }
             | SchemaChange::RemoveColumn { .. }
             | SchemaChange::RemoveUniqueConstraint { .. }

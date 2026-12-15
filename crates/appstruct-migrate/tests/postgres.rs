@@ -107,6 +107,54 @@ fn write_project(schema: &DatabaseSchema) -> tempfile::TempDir {
 }
 
 #[test]
+fn tenant_rls_round_trips_and_detects_drift() {
+    let mut schema = notes_schema();
+    schema.tables[0].columns.push(ColumnSchema {
+        id: "notes.tenant_id".to_owned(),
+        name: "tenant_id".to_owned(),
+        data_type: DatabaseType::Uuid,
+        nullable: false,
+        primary_key: false,
+        unique: false,
+        default: None,
+        generated: None,
+    });
+    let unprotected = schema.clone();
+    schema.rls_tables.push("notes".to_owned());
+    assert!(diff(&unprotected, &schema).is_blocked());
+    assert!(diff(&schema, &unprotected).is_blocked());
+    assert!(diff(&schema, &schema).is_empty());
+    let mut empty = notes_schema();
+    empty.tables.clear();
+    empty.indexes.clear();
+    assert_eq!(
+        migration_sql(&diff(&empty, &schema)).unwrap(),
+        initial_migration(&schema)
+    );
+    let Some(url) = database_url() else { return };
+    let _guard = lock_database();
+    reset_public(&url);
+    let project = write_project(&schema);
+    assert_eq!(
+        apply_project(project.path(), &url).unwrap().drift,
+        DriftStatus::Clean
+    );
+    let mut client = connect_database(&url).unwrap();
+    for sql in [
+        "ALTER TABLE notes NO FORCE ROW LEVEL SECURITY",
+        "ALTER TABLE notes FORCE ROW LEVEL SECURITY; ALTER POLICY rls_tenant_notes ON notes USING (false)",
+        "DROP POLICY rls_tenant_notes ON notes",
+    ] {
+        client.batch_execute(sql).unwrap();
+        let drift = status_project(project.path(), &url).unwrap().drift;
+        assert!(
+            matches!(drift, DriftStatus::Detected(ref issues) if issues.iter().any(|issue| issue.contains("tenant RLS"))),
+            "{drift:?}"
+        );
+    }
+}
+
+#[test]
 fn baseline_preserves_populated_tables_and_allows_the_next_migration() {
     let Some(url) = database_url() else {
         return;

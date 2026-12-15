@@ -66,7 +66,8 @@ AppStruct 内置**零外部依赖的 stdio MCP Server**（`appstruct mcp`），�
 - `appstruct_access_preview` — 预演指定角色/主体下的 CRUD、字段级、Owner 与租户权限矩阵
 - `appstruct_generate` — 原子化重新生成代码（支持 `check: true` 漂移检测）
 - `appstruct_migrate_plan` — 对比 schema 快照、预览迁移 SQL 并执行迁移 Lint
-- `appstruct_db_pull_preview` — 只读内省实时 PostgreSQL 表结构并预览生成的 Spec 草稿
+- `appstruct_db_pull` — 只读内省实时 PostgreSQL 表结构并预览生成的 Spec 草稿
+- `appstruct_access_matrix`、`appstruct_migrate_lint`、`appstruct_impact` — 检查权限矩阵、迁移风险和生成影响范围
 
 ---
 
@@ -74,7 +75,7 @@ AppStruct 内置**零外部依赖的 stdio MCP Server**（`appstruct mcp`），�
 
 | 依赖 | 版本要求 | 用途 |
 | --- | --- | --- |
-| Rust | `>= 1.89`（Edition 2024，含 `rustfmt` 与 `clippy`） | CLI 与生成后端 |
+| Rust | `>= 1.99`（Edition 2024，含 `rustfmt` 与 `clippy`） | CLI 与生成后端 |
 | PostgreSQL | 推荐 `16` / `17` | 数据库迁移与运行时 API |
 | Node.js | `>= 20.0.0` | 生成 Web 应用 |
 | pnpm | `>= 9.0.0` | Web 依赖安装 |

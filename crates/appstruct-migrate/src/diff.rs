@@ -34,6 +34,12 @@ pub struct ChangeRisk {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SchemaChange {
+    EnableTenantRls {
+        table: String,
+    },
+    DisableTenantRls {
+        table: String,
+    },
     AddTable {
         table: TableSchema,
     },
@@ -156,6 +162,28 @@ pub fn diff(before: &DatabaseSchema, after: &DatabaseSchema) -> MigrationPlan {
     diff_indexes(before, after, &old_tables, &mut changes);
     diff_seeds(before, after, &mut changes);
     diff_foreign_keys(before, after, &added_table_names, &mut changes);
+    let previous: BTreeSet<_> = before.rls_tables.iter().collect();
+    let desired: BTreeSet<_> = after.rls_tables.iter().collect();
+    for &table in desired.difference(&previous) {
+        changes.push(planned(
+            SchemaChange::EnableTenantRls {
+                table: table.clone(),
+            },
+            if added_table_names.contains(table.as_str()) {
+                safe()
+            } else {
+                may_lock()
+            },
+        ));
+    }
+    for &table in previous.difference(&desired) {
+        changes.push(planned(
+            SchemaChange::DisableTenantRls {
+                table: table.clone(),
+            },
+            destructive(),
+        ));
+    }
     MigrationPlan { changes }
 }
 

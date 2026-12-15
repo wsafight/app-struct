@@ -9,7 +9,7 @@ import {
   createRuntimeRouter,
   type RuntimeRoute,
 } from "../navigation";
-import { ResourceActorProvider, useVisibleResources } from "../resource";
+import { ResourceActorProvider__RESOURCE_HOOK__ } from "../resource";
 import { Layout } from "./Layout";
 import { resourceRoutes } from "./ResourceRoutes";
 import {

@@ -108,6 +108,9 @@ database:
 includes:
   - spec/work.yaml
 modules:
+  audit:
+    enabled: true
+    reader_roles: [admin]
   auth:
     enabled: true
     user_entity: User
@@ -173,7 +176,7 @@ entities:
 
     let lib = artifact(&artifacts, "backend/src/lib.rs");
     assert!(lib.contains(".route(\"/api/dashboard\", get(dashboard_manifest))"));
-    assert!(lib.contains("if context.actor.is_none()"));
+    assert!(lib.contains("if context.actor().is_none()"));
     assert!(lib.contains("/api/tasks/aggregate"));
 
     let page = artifact(&artifacts, "web/src/dashboard/DashboardPage.tsx");
@@ -183,6 +186,10 @@ entities:
     let app = artifact(&artifacts, "web/src/app/App.tsx");
     assert!(app.contains("path: \"/dashboard\""));
     assert!(app.contains("Navigate to=\"/dashboard\""));
+    assert!(app.contains("path: \"/audit\""));
+    assert!(!app.contains("useVisibleResources"));
+    assert!(!app.contains("useCanAccessRule"));
+    assert!(!app.contains("auditAccess"));
 
     let layout = artifact(&artifacts, "web/src/app/Layout.tsx");
     assert!(layout.contains("to=\"/dashboard\""));

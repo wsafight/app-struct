@@ -296,7 +296,7 @@ fn dashboard_route_source(ir: &AppIr) -> (TokenStream, TokenStream) {
                 headers: HeaderMap,
             ) -> Result<impl IntoResponse, ApiError> {
                 let context = state.context(&headers).await?;
-                if context.actor.is_none() {
+                if context.actor().is_none() {
                     return Err(ApiError::Unauthorized);
                 }
                 Ok(([(axum::http::header::CONTENT_TYPE, "application/json")], #payload))
