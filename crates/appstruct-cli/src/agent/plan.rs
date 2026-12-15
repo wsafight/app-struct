@@ -5,12 +5,52 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-fn source_id(project: &Path) -> Result<String, Value> {
+fn collect_sources(
+    project: &Path,
+    path: &Path,
+    paths: &mut BTreeSet<PathBuf>,
+) -> std::io::Result<()> {
+    let metadata = match std::fs::symlink_metadata(project.join(path)) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    if metadata.is_symlink() {
+        return Err(std::io::Error::other("source symlink unsupported"));
+    }
+    if metadata.is_file() {
+        paths.insert(path.to_owned());
+    } else if metadata.is_dir() {
+        for entry in std::fs::read_dir(project.join(path))? {
+            let name = entry?.file_name();
+            if !matches!(
+                name.to_str(),
+                Some("target" | "node_modules" | "dist" | ".git" | ".env")
+            ) {
+                collect_sources(project, &path.join(name), paths)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn source_id(project: &Path) -> Result<String, Value> {
     let mut paths = appstruct_compiler::project_include_paths(project)
         .map_err(|diagnostics| json!({"error":"source_error","diagnostics":diagnostics}))?
         .into_iter()
         .collect::<BTreeSet<PathBuf>>();
     paths.insert("appstruct.yaml".into());
+    for source in [
+        "appstruct.lock",
+        "app",
+        "migrations",
+        "scenarios",
+        "tests",
+        "rust-toolchain.toml",
+    ] {
+        collect_sources(project, Path::new(source), &mut paths)
+            .map_err(|error| json!({"error":"source_error","message":error.to_string()}))?;
+    }
     let mut hash = Sha256::new();
     for path in paths {
         let bytes = std::fs::read(project.join(&path))
@@ -282,23 +322,31 @@ mod tests {
     }
 
     #[test]
+    fn hand_written_changes_invalidate_the_candidate() {
+        let project = crm();
+        let before = source_id(project.path()).unwrap();
+        fs::create_dir_all(project.path().join("app/web")).unwrap();
+        fs::write(project.path().join("app/web/setup.ts"), "export {};").unwrap();
+        assert_ne!(source_id(project.path()).unwrap(), before);
+    }
+
+    #[test]
     fn detects_access_changes_without_ddl_and_rejects_stale_plans() {
         let base = crm();
         let candidate = crm();
         let path = candidate.path().join("spec/support.yaml");
         let source = fs::read_to_string(&path).unwrap();
-        let local = source.replace(
-            "access: { authenticated: true }",
-            "access: { role: support_agent }",
-        );
-        let broad = source.replace(
+        let (prefix, close) = source.split_once("        close:\n").unwrap();
+        let close = close.replacen(
             "access: { role: support_agent }",
             "access: { authenticated: true }",
+            1,
         );
+        let broad = format!("{prefix}        close:\n{close}");
         fs::write(base.path().join("spec/support.yaml"), broad).unwrap();
         fs::write(
             &path,
-            local.replace("delete: { role: admin }", "delete: { authenticated: true }"),
+            source.replace("delete: { role: admin }", "delete: { authenticated: true }"),
         )
         .unwrap();
         let result = run(candidate.path(), base.path(), None).unwrap();

@@ -166,6 +166,8 @@ appstruct auth bootstrap-admin --email <address>      # 初始化首个管理员
 appstruct preset show [--expanded]                    # 查看锁定预设配置
 ```
 
+并行开发时，每个工作目录分别运行 `bash scripts/agent-workspace.sh 项目路径 appstruct dev --no-open`。需要本机 PostgreSQL 工具、Node 和 OpenSSL。脚本在随机本地端口启动独立空库并分配 API、Web 端口；可将 `appstruct dev` 换成自己的迁移、合成数据及场景脚本。命令退出后清理本次数据库，项目生成目录仍属于当前工作目录。合并候选版本后，针对同一基线重新运行 `appstruct plan --baseline 路径` 和场景测试。计划指纹包含声明、手写扩展、迁移与项目测试。
+
 ---
 
 ## 文档导航

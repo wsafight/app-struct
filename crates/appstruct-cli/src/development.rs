@@ -93,6 +93,11 @@ impl<'project> DevSession<'project> {
         let database_mode = ir.database.dev_mode;
         let migration_policy = ir.database.dev_migration;
         let (database, database_url) = match database_mode {
+            _ if std::env::var_os("APPSTRUCT_ISOLATED_DATABASE_URL").is_some() => {
+                let url = isolated_url()?;
+                wait_for_database(&url, &stopping)?;
+                (ManagedDatabase::external(), url)
+            }
             DatabaseDevMode::Managed => {
                 let database = ManagedDatabase::start(project, &environment)?;
                 let url = environment
@@ -267,6 +272,7 @@ impl<'project> DevSession<'project> {
         }
         let environment = ProjectEnvironment::load(self.project)?;
         let database_url = match self.database_mode {
+            _ if std::env::var_os("APPSTRUCT_ISOLATED_DATABASE_URL").is_some() => isolated_url()?,
             DatabaseDevMode::Managed => environment
                 .get("DATABASE_URL")
                 .unwrap_or_else(|| MANAGED_DATABASE_URL.to_owned()),
@@ -285,6 +291,17 @@ impl<'project> DevSession<'project> {
         self.database_url = database_url;
         Ok(())
     }
+}
+
+fn isolated_url() -> io::Result<String> {
+    let url = std::env::var("APPSTRUCT_ISOLATED_DATABASE_URL").unwrap_or_default();
+    if !url.starts_with("postgresql://postgres:")
+        || !url.contains("@127.0.0.1:")
+        || std::env::var("DATABASE_URL").as_ref() != Ok(&url)
+    {
+        return Err(io::Error::other("isolated workspace database changed"));
+    }
+    Ok(url)
 }
 
 impl Drop for DevSession<'_> {
