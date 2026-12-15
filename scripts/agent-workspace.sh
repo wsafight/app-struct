@@ -30,7 +30,8 @@ Promise.all([reserve(),reserve(),reserve()]).then(servers => {
 JS
 )
 pg_ctl -D "$root/db" -l "$root/postgres.log" -o "-c listen_addresses=127.0.0.1 -c unix_socket_directories='' -p $db_port" start >/dev/null
-export DATABASE_URL="postgresql://postgres:$password@127.0.0.1:$db_port/postgres"
+PGPASSWORD="$password" createdb -h 127.0.0.1 -p "$db_port" -U postgres appstruct_test
+export DATABASE_URL="postgresql://postgres:$password@127.0.0.1:$db_port/appstruct_test"
 export APPSTRUCT_ISOLATED_DATABASE_URL="$DATABASE_URL" APPSTRUCT_E2E_DATABASE_URL="$DATABASE_URL"
 export APPSTRUCT_API_PORT="$api_port" APPSTRUCT_WEB_PORT="$web_port"
 export APPSTRUCT_E2E_API_PORT="$api_port" APPSTRUCT_E2E_WEB_PORT="$web_port"
