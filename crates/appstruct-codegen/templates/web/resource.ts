@@ -6,8 +6,6 @@ import type {
   BulkDeleteRequest,
   BulkResult,
   BulkUpdateRequest,
-  CursorListQuery,
-  CursorListResponse,
   CollectionBatch,
   CollectionResponse,
   ListQuery,
@@ -28,6 +26,7 @@ export type ResourceRecord = Record<string, unknown>;
 export type ResourceInput = Record<string, unknown>;
 
 export type AccessRule =
+  | { mode: "deny" }
   | { mode: "public" }
   | { mode: "authenticated" }
   | { mode: "role"; role: string }
@@ -77,6 +76,7 @@ export function canAccessRule(
   record?: ResourceRecord,
 ): boolean {
   if (rule.mode === "public") return true;
+  if (rule.mode === "deny") return false;
   if (rule.mode === "authenticated") return actor !== null;
   if (rule.mode === "role") return actor?.roles.includes(rule.role) ?? false;
   if (rule.mode === "any")
@@ -147,10 +147,6 @@ export interface ResourceApi {
     query?: ListQuery,
     options?: { signal?: AbortSignal },
   ): Promise<ListResponse<ResourceRecord>>;
-  listCursor(
-    query?: CursorListQuery,
-    options?: { signal?: AbortSignal },
-  ): Promise<CursorListResponse<ResourceRecord>>;
   aggregate(
     query?: AggregateQuery,
     options?: { signal?: AbortSignal },
@@ -167,8 +163,9 @@ export interface ResourceApi {
     options?: { revision?: number },
   ): Promise<ResourceRecord>;
   remove(id: string): Promise<void>;
-  bulkUpdate(input: BulkUpdateRequest<ResourceInput>): Promise<BulkResult>;
-  bulkDelete(input: BulkDeleteRequest): Promise<BulkResult>;
+  bulkTargets?(query: ListQuery, operation: "update" | "delete", patch?: ResourceInput): Promise<import("./generated/client").BulkTargets>;
+  bulkUpdate(input: BulkUpdateRequest<ResourceInput>, key?: string): Promise<BulkResult>;
+  bulkDelete(input: BulkDeleteRequest, key?: string): Promise<BulkResult>;
   exportCsv(query?: Omit<ListQuery, "page" | "page_size">): Promise<string>;
   downloadCsv?(query?: Omit<ListQuery, "page" | "page_size">): Promise<void>;
   importCsv(csv: string, batch: string): Promise<BulkResult>;
@@ -316,6 +313,7 @@ export interface WorkflowTransitionDefinition {
 
 export interface WorkflowDefinition {
   field: string;
+  initial?: string;
   transitions: WorkflowTransitionDefinition[];
 }
 

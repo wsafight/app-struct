@@ -60,7 +60,12 @@ fn renders_role_and_owner_access_policies() {
     let schema = fixture();
     let role = render_with_access(&schema, &AccessMode::Role("admin".to_owned()));
     assert!(role.source.contains("      list: { role: \"admin\" }\n"));
-    assert!(role.source.contains("      delete: { role: \"admin\" }\n"));
+    for operation in ["create", "update", "delete"] {
+        assert!(
+            role.source
+                .contains(&format!("      {operation}: {{ deny: true }}\n"))
+        );
+    }
     assert!(
         role.source
             .contains("Access rules were selected during import")
@@ -68,11 +73,7 @@ fn renders_role_and_owner_access_policies() {
 
     let owner = render_with_access(&schema, &AccessMode::Owner("owner".to_owned()));
     assert!(owner.source.contains("      list: { owner: \"owner\" }\n"));
-    assert!(
-        owner
-            .source
-            .contains("      delete: { owner: \"owner\" }\n")
-    );
+    assert!(owner.source.contains("      delete: { deny: true }\n"));
 }
 
 #[test]

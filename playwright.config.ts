@@ -17,6 +17,7 @@ const mobile: NonNullable<PlaywrightTestConfig["projects"]>[number] = {
 };
 
 const suites = {
+  crm: { testDir: "./tests/e2e-crm", defaultPort: 55417, extraProjects: [] },
   default: { testDir: "./tests/e2e", defaultPort: 55200, extraProjects: [mobile] },
   tenant: { testDir: "./tests/e2e-tenant", defaultPort: 55300, extraProjects: [] },
   audit: { testDir: "./tests/e2e-audit", defaultPort: 55400, extraProjects: [] },
@@ -41,6 +42,7 @@ export default defineConfig({
   reporter: "line",
   timeout: 30_000,
   use: {
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH },
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${suite.defaultPort}`,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",

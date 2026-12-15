@@ -1,6 +1,12 @@
 import type { AggregateQuery, FilterExpression } from "../../generated/client";
 import { parseEditableFilter } from "./filter-expression";
 
+export function filterParameters(filters: Record<string, string>): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) params.set(`filter[${name}]`, value);
+  return params;
+}
+
 export function reportDrilldown(
   parameters: URLSearchParams,
   group: string,
@@ -11,8 +17,6 @@ export function reportDrilldown(
   if (!group || (group.includes(".") && value == null)) return undefined;
   const next = new URLSearchParams(parameters);
   next.delete("page");
-  next.delete("cursor");
-  next.delete("direction");
   next.delete("summary");
   if (group.includes(".")) {
     next.set(`filter[${group}]`, String(value));

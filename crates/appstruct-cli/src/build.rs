@@ -46,6 +46,14 @@ pub(crate) fn run(project: &Path) -> ExitCode {
         }
     };
     let web = project.join("generated/web");
+    let Ok(source_id) = crate::agent::plan::source_id(project) else {
+        return crate::report::fail(
+            "AS6004",
+            crate::report::ErrorCategory::Build,
+            "cannot fingerprint project sources",
+            crate::report::ExitClass::Validation,
+        );
+    };
     let target = project.join(".appstruct/cache/backend-target");
     if let Err(error) = build_steps(project, &backend, &web, &target, &environment) {
         let exit = if error.kind() == io::ErrorKind::NotFound {
@@ -61,7 +69,7 @@ pub(crate) fn run(project: &Path) -> ExitCode {
         );
     }
     let backend = format!(".appstruct/cache/backend-target/release/{binary}");
-    let manifest = match crate::deploy::write_manifest(project, Path::new(&backend)) {
+    let manifest = match crate::deploy::write_manifest(project, Path::new(&backend), &source_id) {
         Ok(path) => path,
         Err(error) => {
             return crate::report::fail(

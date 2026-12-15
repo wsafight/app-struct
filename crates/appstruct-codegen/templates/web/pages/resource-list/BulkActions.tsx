@@ -4,7 +4,8 @@ import { Check, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { DialogFrame } from "../../components/Dialog";
 import { toApiValue, valueError, type FormValue } from "../../field-values";
-import type { BulkResult } from "../../generated/client";
+import type { BulkResult, ListQuery } from "../../generated/client";
+import { currentTenantScope } from "../../query";
 import { FieldControl } from "../ResourceForm";
 import type {
   AccessActor,
@@ -16,6 +17,9 @@ import { canAccessResource, canAccessRule, errorMessage } from "../../resource";
 import { revisionMap } from "./revisions";
 
 interface BulkActionOptions {
+  query?: ListQuery;
+  total?: number;
+  scope?: string;
   resource: ResourceDefinition;
   records: ResourceRecord[];
   rowSelection: RowSelectionState;
@@ -25,6 +29,10 @@ interface BulkActionOptions {
   onError: (message: string) => void;
 }
 interface Operation {
+  keys: string[];
+  scope: string;
+  matched: number;
+  skipped: Record<string,number>;
   kind: "update" | "delete" | "restore";
   ids: string[];
   patch?: ResourceInput;
@@ -36,6 +44,9 @@ interface Outcome {
 }
 
 export function useBulkActions({
+  query,
+  total = 0,
+  scope,
   resource,
   records,
   rowSelection,
@@ -44,6 +55,9 @@ export function useBulkActions({
   runChange,
   onError,
 }: BulkActionOptions) {
+  const selectionScope = JSON.stringify([resource.id, currentTenantScope(), actor?.id, actor?.roles, scope, rowSelection]);
+  const [allScope, setAllScope] = useState<string>();
+  const allMatching = allScope === selectionScope;
   const writableFields = useMemo(
     () =>
       resource.fields.filter((field) => {
@@ -125,50 +139,62 @@ export function useBulkActions({
     }
   }, [bulkField, writableFields]);
 
-  function prepare(kind: Operation["kind"]) {
+  async function prepare(kind: Operation["kind"]) {
     if (!selectedIds.length || working) return;
+    setWorking(true);
     try {
       const patch: ResourceInput = {};
       if (kind === "update") {
         if (!field) return;
-        patch[field.apiName] = toApiValue(bulkValue, field);
+        patch[field.name] = toApiValue(bulkValue, field);
         if (companion)
-          patch[companion.apiName] = toApiValue(currency, companion);
+          patch[companion.name] = toApiValue(currency, companion);
       }
+      const snapshot = allMatching && query && resource.api.bulkTargets && kind !== "restore"
+        ? await resource.api.bulkTargets(query, kind, kind === "update" ? patch : undefined)
+        : undefined;
+      const ids = snapshot ? Object.keys(snapshot.versions) : [...selectedIds];
       setPreview({
         kind,
-        ids: [...selectedIds],
-        revisions: revisionMap(records, resource.primaryKey, selectedIds),
+        keys: Array.from({length: Math.ceil(ids.length / 100)}, () => crypto.randomUUID()),
+        scope: selectionScope,
+        matched: snapshot?.matched ?? ids.length,
+        skipped: snapshot?.skipped ?? {},
+        ids,
+        revisions: snapshot?.versions ?? revisionMap(records, resource.primaryKey, ids),
         ...(kind === "update" ? { patch } : {}),
       });
       setOutcome(null);
     } catch (error) {
       onError(errorMessage(error));
+    } finally {
+      setWorking(false);
     }
   }
 
   async function execute() {
-    if (!preview || working) return;
+    if (!preview || !preview.ids.length || working || preview.scope !== selectionScope) return;
     const operation = preview;
+    const tenant = currentTenantScope();
     setWorking(true);
     try {
-      let result: BulkResult | undefined;
+      const result: BulkResult = {succeeded: [], failed: []};
       const changed = await runChange(async () => {
-        const input = {
-          ids: operation.ids,
-          expected_revisions: operation.revisions,
-        };
-        if (operation.kind === "update")
-          result = await resource.api.bulkUpdate({
-            ...input,
-            patch: operation.patch!,
-          });
-        else if (operation.kind === "restore")
-          result = await resource.api.restore!(input);
-        else result = await resource.api.bulkDelete(input);
+        for (let start = 0; start < operation.ids.length; start += 100) {
+          if (tenant !== currentTenantScope()) throw new Error(t("Organization changed"));
+          const ids = operation.ids.slice(start, start + 100);
+          const key = operation.keys[start / 100];
+          const input = {ids, expected_revisions: Object.fromEntries(ids.map((id) => [id,operation.revisions[id]]))};
+          const part = operation.kind === "update"
+            ? await resource.api.bulkUpdate({...input, patch: operation.patch!}, key)
+            : operation.kind === "restore" ? await resource.api.restore!(input) : await resource.api.bulkDelete(input, key);
+          result.succeeded.push(...part.succeeded);
+          result.failed.push(...part.failed);
+        }
       });
-      if (changed && result) {
+      if (changed) {
         setOutcome({ operation, result });
+        setAllScope(undefined);
         setPreview(null);
       }
     } catch (error) {
@@ -190,7 +216,7 @@ export function useBulkActions({
               ids.includes(String(record[resource.primaryKey])),
             )
           : resource.api.lookup
-            ? await resource.api.lookup(ids)
+            ? (await Promise.all(Array.from({length: Math.ceil(ids.length / 100)}, (_,index) => resource.api.lookup!(ids.slice(index * 100, index * 100 + 100))))).flat()
             : await Promise.all(ids.map((id) => resource.api.get(id)));
       if (latest.length !== ids.length)
         throw new Error(
@@ -200,6 +226,10 @@ export function useBulkActions({
         );
       setPreview({
         ...outcome.operation,
+        scope: selectionScope,
+        keys: Array.from({length: Math.ceil(ids.length / 100)}, () => crypto.randomUUID()),
+        matched: ids.length,
+        skipped: {},
         ids,
         revisions: revisionMap(latest, resource.primaryKey, ids),
       });
@@ -212,6 +242,10 @@ export function useBulkActions({
   }
 
   return {
+    total,
+    canSelectAll: !trashMode && Boolean(resource.api.bulkTargets && query) && selectedIds.length === records.length && total > records.length,
+    allMatching,
+    toggleAll: () => setAllScope(allMatching ? undefined : selectionScope),
     selectedIds,
     writableFields,
     field,
@@ -223,7 +257,7 @@ export function useBulkActions({
     currencyError,
     canUpdate,
     canDelete,
-    preview,
+    preview: preview?.scope === selectionScope ? preview : null,
     outcome,
     working,
     execute,
@@ -282,6 +316,9 @@ export function BulkToolbar({
           <strong>
             {actions.selectedIds.length} {t("selected on this page")}
           </strong>
+          {actions.canSelectAll && <button className="secondary-button" type="button" disabled={disabled} onClick={actions.toggleAll}>
+            {actions.allMatching ? t("Keep this page only") : t("Select all {0} matching records", {"0":actions.total})}
+          </button>}
           {!trashMode &&
             actions.canUpdate &&
             actions.writableFields.length > 0 && (
@@ -371,6 +408,9 @@ export function BulkToolbar({
       >
         {actions.preview && (
           <>
+            <p>{t("Matched")}: {actions.preview.matched} · {t("Eligible")}: {actions.preview.ids.length}</p>
+            {Object.entries(actions.preview.skipped).filter(([,count]) => count > 0).map(([reason,count]) =>
+              <p key={reason}>{reason === "unreadable" ? t("No read permission") : t("Not allowed or invalid")}: {count}</p>)}
             <p>
               {actions.actionLabel(actions.preview.kind)}{" "}
               {actions.preview.ids.length} {t("records.")}
@@ -419,7 +459,7 @@ export function BulkToolbar({
                     ? "danger-button"
                     : "primary-button"
                 }
-                disabled={disabled}
+                disabled={disabled || !actions.preview.ids.length}
                 onClick={() => void actions.execute()}
               >
                 {disabled ? "Working..." : t("Confirm operation")}

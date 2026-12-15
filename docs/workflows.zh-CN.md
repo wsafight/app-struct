@@ -33,6 +33,8 @@ entities:
 
 ## 生成契约
 
+转换可用 `input: CloseTicketInput` 和 `assign: { close_reason: reason }` 指定把输入的 `reason` 存入当前记录。来源必须是必填字符串，目标是可空且没有默认值、生成器、掩码或字段权限的 `string` / `text` 字段。只有转换可以写目标列，创建时留空，普通编辑和 CSV 导入不接受此字段。空白和长度不符的输入被拒绝。`before_transition` 可以规范化输入，随后 Policy 检查包含新值的候选记录，状态、赋值和修订号在同一事务提交。
+
 对于表为 `orders` 的实体，生成的后端暴露：
 
 - `GET /api/orders/{id}/_transitions`，返回当前状态、修订以及当前操作者可见的转换。
@@ -45,6 +47,8 @@ entities:
 稳定的工作流错误包括 `UNKNOWN_WORKFLOW_TRANSITION`（404）、`INVALID_WORKFLOW_STATE`（409）、`INVALID_WORKFLOW_INPUT`（422）、`PRECONDITION_REQUIRED`（428）和 `CONCURRENT_MODIFICATION`（412）。不可见记录返回常规的未找到响应。
 
 ## V1 边界
+
+在仓库根目录运行 `bash scripts/run-agent-crm-e2e.sh`，需要本机 PostgreSQL 工具（含 `initdb`、`pg_ctl` 和 `psql`）、Rust、Node、pnpm、jq、OpenSSL 和 Playwright Chromium。脚本在全新临时库验证 CRM 关单、越权、过期版本、输入、精确计数、RLS 和浏览器表单，退出时删除测试库。标准输出为逐行 JSON。可用 `PLAYWRIGHT_CHROMIUM_PATH` 指定浏览器；`APPSTRUCT_SKIP_BROWSER=1` 仅运行后端场景，浏览器会标为 `not_run`。
 
 Workflow v1 支持每个实体一个受管理的工作流字段。它不实现 BPMN、任意脚本、请求幂等键、sagas 或分布式多聚合工作流。重复提交由当前状态和修订检查解决。对不是状态转换的操作使用普通 Commands。
 

@@ -13,8 +13,10 @@ preset:
   version: 1
 
 modules:
+  realtime:
+    enabled: true
   rbac:
-    roles: [admin, sales_manager, support_agent, member]
+    roles: [admin, sales_manager, support_agent, support_manager, member]
   tenant:
     enabled: true
     rls: true
@@ -22,6 +24,11 @@ modules:
 dashboard:
   title: "Revenue & Support Operations"
   widgets:
+    - id: urgent_open
+      entity: Ticket
+      chart: urgent_open
+      filters: { priority: urgent, status: open }
+      span: 12
     - id: pipeline_by_stage
       title: "Deals by Stage"
       entity: Deal

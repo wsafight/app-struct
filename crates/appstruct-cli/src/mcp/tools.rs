@@ -22,6 +22,24 @@ pub(super) fn handle_tool_call(
         .unwrap_or_else(|| json!({}));
 
     let (payload, is_error) = match name {
+        "appstruct_plan" => match resolve_project(&arguments, default_project).and_then(|project| {
+            let baseline = arguments["baseline"]
+                .as_str()
+                .filter(|name| !name.is_empty())
+                .ok_or_else(|| json!({"error":"baseline_required"}))?;
+            crate::agent::plan::run(&project, Path::new(baseline), arguments["expect"].as_str())
+        }) {
+            Ok(result) => (result, false),
+            Err(error) => (error, true),
+        },
+        "appstruct_context" => {
+            match resolve_project(&arguments, default_project).and_then(|project| {
+                crate::agent::context(&project, arguments["object"].as_str().unwrap_or_default())
+            }) {
+                Ok(result) => (result, false),
+                Err(error) => (error, true),
+            }
+        }
         "appstruct_schema" => tool_schema(&arguments),
         "appstruct_check" => tool_check(&arguments, default_project),
         "appstruct_access_preview" => tool_access_preview(&arguments, default_project),
@@ -407,6 +425,17 @@ fn tool_db_pull(arguments: &Value, default_project: Option<&Path>) -> (Value, bo
     if let Some(schema) = arguments.get("schema").and_then(Value::as_str) {
         args.push("--schema".to_owned());
         args.push(schema.to_owned());
+    }
+    if let Some(selection) = arguments.get("tables") {
+        let Some(tables) = selection.as_array().filter(|tables| !tables.is_empty()) else {
+            return (json!({"error":"invalid_tables"}), true);
+        };
+        for table in tables {
+            let Some(name) = table.as_str().filter(|name| !name.is_empty()) else {
+                return (json!({"error":"invalid_table"}), true);
+            };
+            args.push(format!("--table={name}"));
+        }
     }
     if let Some(output) = arguments.get("output").and_then(Value::as_str) {
         args.push("--output".to_owned());

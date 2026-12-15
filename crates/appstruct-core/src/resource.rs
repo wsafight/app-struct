@@ -10,16 +10,11 @@ pub const MAX_BULK_ITEMS: usize = 100;
 pub const MAX_CSV_IMPORT_ROWS: usize = 10_000;
 pub const MAX_CSV_EXPORT_ROWS: u64 = 10_000;
 pub const CSV_EXPORT_PAGE_SIZE: u64 = 500;
-pub const DEFAULT_BOUNDED_LIST_COUNT: u64 = 10_000;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct ListQuery {
     pub page: Option<u64>,
     pub page_size: Option<u64>,
-    pub count: Option<String>,
-    pub cursor: Option<String>,
-    pub limit: Option<u64>,
-    pub direction: Option<String>,
     pub sort: Option<String>,
     pub q: Option<String>,
     #[serde(rename = "where")]
@@ -30,21 +25,10 @@ pub struct ListQuery {
 }
 
 #[derive(Debug, Serialize)]
-#[serde(untagged)]
-pub enum ListMeta {
-    Page {
-        page: u64,
-        page_size: u64,
-        total: u64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        total_exact: Option<bool>,
-    },
-    Cursor {
-        limit: u64,
-        next_cursor: Option<String>,
-        previous_cursor: Option<String>,
-        has_more: bool,
-    },
+pub struct ListMeta {
+    pub page: u64,
+    pub page_size: u64,
+    pub total: u64,
 }
 
 #[derive(Debug, Serialize)]
@@ -315,50 +299,30 @@ mod tests {
     }
 
     #[test]
-    fn list_query_and_page_meta_serialize_bounded_count_contract() {
+    fn list_query_and_page_meta_require_exact_totals() {
         let query: ListQuery = serde_json::from_value(serde_json::json!({
             "page": 2,
             "page_size": 25,
-            "count": "bounded",
             "where": "{\"field\":\"status\"}",
             "filter[status]": "active"
         }))
         .unwrap();
         assert_eq!(query.page, Some(2));
-        assert_eq!(query.count.as_deref(), Some("bounded"));
         assert_eq!(query.expression.as_deref(), Some("{\"field\":\"status\"}"));
         assert_eq!(
             query.filters.get("filter[status]").map(String::as_str),
             Some("active")
         );
 
-        let legacy = serde_json::to_value(ListMeta::Page {
+        let meta = serde_json::to_value(ListMeta {
             page: 1,
             page_size: 25,
             total: 42,
-            total_exact: None,
         })
         .unwrap();
         assert_eq!(
-            legacy,
+            meta,
             serde_json::json!({ "page": 1, "page_size": 25, "total": 42 })
-        );
-
-        let capped = serde_json::to_value(ListMeta::Page {
-            page: 1,
-            page_size: 25,
-            total: DEFAULT_BOUNDED_LIST_COUNT,
-            total_exact: Some(false),
-        })
-        .unwrap();
-        assert_eq!(
-            capped,
-            serde_json::json!({
-                "page": 1,
-                "page_size": 25,
-                "total": 10_000,
-                "total_exact": false
-            })
         );
     }
 }

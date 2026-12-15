@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CursorListQuery, ListQuery } from "./generated/client";
+import type { ListQuery } from "./generated/client";
 import { resourceQueryKeys } from "./query";
 import type { ResourceDefinition, ResourceRecord } from "./resource";
 import { useCanAccess } from "./resource";
@@ -12,8 +12,7 @@ export { useResourceUrlController } from "./url-controller";
 
 export interface ResourceListControllerOptions {
   cacheKey: string;
-  query: ListQuery | CursorListQuery;
-  cursorMode?: boolean;
+  query: ListQuery;
   trashMode?: boolean;
   enabled?: boolean;
   onChangeSuccess?(): void;
@@ -22,9 +21,7 @@ export interface ResourceListControllerOptions {
 const EMPTY_LIST = {
   data: [] as ResourceRecord[],
   total: 0,
-  totalExact: true,
-  nextCursor: null as string | null,
-  previousCursor: null as string | null,
+  page: 0,
 };
 
 export function useResourceListController(
@@ -51,22 +48,7 @@ export function useResourceListController(
         return {
           data: response?.data ?? [],
           total: response?.meta.total ?? 0,
-          totalExact: response?.meta.total_exact ?? true,
-          nextCursor: null,
-          previousCursor: null,
-        };
-      }
-      if (options.cursorMode) {
-        const response = await resource.api.listCursor(
-          options.query as CursorListQuery,
-          { signal },
-        );
-        return {
-          data: response.data,
-          total: 0,
-          totalExact: true,
-          nextCursor: response.meta.next_cursor,
-          previousCursor: response.meta.previous_cursor,
+          page: response?.meta.page ?? 0,
         };
       }
       const response = await resource.api.list(options.query as ListQuery, {
@@ -75,13 +57,10 @@ export function useResourceListController(
       return {
         data: response.data,
         total: response.meta.total,
-        totalExact: response.meta.total_exact ?? true,
-        nextCursor: null,
-        previousCursor: null,
+        page: response.meta.page,
       };
     },
     enabled: canList && (options.enabled ?? true),
-    placeholderData: (previous) => previous,
   });
   const change = useMutation({
     mutationFn: (operation: () => Promise<void>) => operation(),
@@ -107,9 +86,7 @@ export function useResourceListController(
     canList,
     records: result.data,
     total: result.total,
-    totalExact: result.totalExact,
-    nextCursor: result.nextCursor,
-    previousCursor: result.previousCursor,
+    page: result.page,
     pending: listQuery.isPending,
     fetching: listQuery.isFetching,
     changing: change.isPending,

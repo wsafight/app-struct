@@ -129,6 +129,10 @@ pub(super) fn file_field_lifecycle(
 pub(super) fn source(ir: &AppIr, entity: &EntityIr) -> Result<String, CodegenError> {
     let module = parse_ident(&module_name(entity))?;
     let create_fields = dto_fields(entity, false)?;
+    let strict = entity
+        .workflow
+        .as_ref()
+        .map(|_| quote! { #[serde(deny_unknown_fields)] });
     let update_fields = dto_fields(entity, true)?;
     let create_values = create_values(entity)?;
     let active_default = entity
@@ -236,8 +240,10 @@ pub(super) fn source(ir: &AppIr, entity: &EntityIr) -> Result<String, CodegenErr
         use std::collections::BTreeMap;
 
         #[derive(Clone, Debug, Default, Deserialize)]
+        #strict
         pub struct CreateInput { #(#create_fields,)* }
         #[derive(Clone, Debug, Default, Deserialize)]
+        #strict
         pub struct UpdateInput { #(#update_fields,)* }
         pub fn router() -> Router<AppState> {
             Router::new()
@@ -245,6 +251,7 @@ pub(super) fn source(ir: &AppIr, entity: &EntityIr) -> Result<String, CodegenErr
                 .route("/_aggregate", get(aggregate))
                 .route("/_facets", get(facets))
                 .route("/_lookup", get(lookup))
+                .route("/_targets", axum::routing::post(bulk_targets))
                 .route("/_bulk", axum::routing::patch(bulk_update).delete(bulk_delete))
                 .route("/_export.csv", get(export_csv))
                 .route("/_import.csv", axum::routing::post(import_csv))
@@ -339,8 +346,13 @@ fn create_values(entity: &EntityIr) -> Result<Vec<TokenStream>, CodegenError> {
 fn create_value(entity: &EntityIr, field: &FieldIr) -> Result<Option<TokenStream>, CodegenError> {
     let name = parse_ident(&field.rust_name)?;
     let value = if entity.is_workflow_field(field) {
-        let initial = &entity.workflow.as_ref().expect("workflow exists").initial;
-        quote! { #initial.to_owned() }
+        let workflow = entity.workflow.as_ref().expect("workflow exists");
+        if field.id == workflow.field {
+            let initial = &workflow.initial;
+            quote! { #initial.to_owned() }
+        } else {
+            quote! { None }
+        }
     } else {
         match field.generated {
             Some(GeneratedValueIr::UuidV7) => quote! { uuid::Uuid::now_v7() },
@@ -365,7 +377,9 @@ fn create_value(entity: &EntityIr, field: &FieldIr) -> Result<Option<TokenStream
             Some(GeneratedValueIr::Tenant) => quote! { context.require_tenant()? },
             None => field.default.as_ref().map_or_else(
                 || {
-                    if field.write_access.is_some() && !field.nullable {
+                    if field.write_access.is_some() && field.nullable {
+                        quote! { input.#name.flatten() }
+                    } else if field.write_access.is_some() {
                         let field_name = field.api_name.clone();
                         let message = format!("field `{}` is required", field.api_name);
                         quote! {

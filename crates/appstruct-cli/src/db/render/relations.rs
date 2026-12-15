@@ -9,7 +9,7 @@ use std::fmt::Write;
 
 pub(super) fn render_access_rule(output: &mut String, kind: &str, value: &str) {
     output.push_str("    access:\n");
-    for operation in ["list", "read", "create", "update", "delete"] {
+    for operation in ["list", "read"] {
         let _ = writeln!(
             output,
             "      {operation}: {{ {kind}: {} }}",

@@ -15,6 +15,16 @@ pub(super) fn client(ir: &AppIr, entity: &EntityIr) -> String {
         String::new()
     };
     let workflow = entity.workflow.as_ref().map_or_else(String::new, |workflow| {
+        let arguments = workflow.transitions.iter().map(|transition| {
+            let name = &transition.name;
+            if let Some(input) = &transition.input {
+                let ty = &ir.value_objects.iter().find(|value| value.id == *input)
+                    .expect("validated workflow input").rust_name;
+                format!("[action: {name:?}, input: {ty}]")
+            } else {
+                format!("[action: {name:?}]")
+            }
+        }).collect::<Vec<_>>().join(" | ");
         let typed = workflow
             .transitions
             .iter()
@@ -41,15 +51,13 @@ pub(super) fn client(ir: &AppIr, entity: &EntityIr) -> String {
             })
             .collect::<String>();
         format!(
-            "  transitions: (id: string, options: RequestOptions = {{}}) => {{\n    const member = `{path}${{encodeURIComponent(id)}}`;\n    return request<WorkflowCapabilities>(`${{member}}/_transitions`, options, member);\n  }},\n  transition: (id: string, action: {model}WorkflowTransition, input: unknown = {{}}) => {{\n    const member = `{path}${{encodeURIComponent(id)}}`;\n    return request<{model}>(`${{member}}/_transitions/${{encodeURIComponent(action)}}`, {{ method: \"POST\", body: JSON.stringify(input) }}, member, true);\n  }},\n{typed}",
+            "  transitions: (id: string, options: RequestOptions = {{}}) => {{\n    const member = `{path}${{encodeURIComponent(id)}}`;\n    return request<WorkflowCapabilities>(`${{member}}/_transitions`, options, member);\n  }},\n  transition: (id: string, ...args: {arguments}) => {{\n    const [action, input = {{}}] = args;\n    const member = `{path}${{encodeURIComponent(id)}}`;\n    return request<{model}>(`${{member}}/_transitions/${{encodeURIComponent(action)}}`, {{ method: \"POST\", body: JSON.stringify(input) }}, member, true);\n  }},\n{typed}",
         )
     });
     format!(
         r#"export const {variable} = {{
   list: (query: ListQuery = {{}}, options: RequestOptions = {{}}) => request<ListResponse<Partial<{model}>>>(listPath("{path}", query), options),
   lookup: (ids: string[], options: RequestOptions = {{}}) => request<{model}[]>("{path}_lookup?" + new URLSearchParams({{ ids: ids.join(",") }}), options),
-  listCursor: (query: CursorListQuery = {{}}, options: RequestOptions = {{}}) =>
-    request<CursorListResponse<Partial<{model}>>>(listPath("{path}", {{ limit: 25, ...query }}), options),
   aggregate: (query: AggregateQuery = {{}}, options: RequestOptions = {{}}) =>
     request<AggregateResponse>(aggregatePath("{path}_aggregate", query), options),
   facets: (query: FacetQuery, options: RequestOptions = {{}}) => request<FacetResponse>(facetPath("{path}_facets", query), options),
@@ -68,8 +76,9 @@ pub(super) fn client(ir: &AppIr, entity: &EntityIr) -> String {
     const member = `{path}${{encodeURIComponent(id)}}`;
     return request<void>(member, {{ method: "DELETE" }});
   }},
-  bulkUpdate: (input: BulkUpdateRequest<Update{model}Input>) => request<BulkResult>("{path}_bulk", {{ method: "PATCH", body: JSON.stringify(input) }}),
-  bulkDelete: (input: BulkDeleteRequest) => request<BulkResult>("{path}_bulk", {{ method: "DELETE", body: JSON.stringify(input) }}),
+  bulkTargets: (query: FilterQuery, operation: "update" | "delete", patch?: Update{model}Input) => request<BulkTargets>(listPath("{path}_targets", query), {{ method: "POST", body: JSON.stringify({{operation, patch}}) }}),
+  bulkUpdate: (input: BulkUpdateRequest<Update{model}Input>, key = crypto.randomUUID()) => request<BulkResult>("{path}_bulk", {{ method: "PATCH", headers: {{"Idempotency-Key": key}}, body: JSON.stringify(input) }}),
+  bulkDelete: (input: BulkDeleteRequest, key = crypto.randomUUID()) => request<BulkResult>("{path}_bulk", {{ method: "DELETE", headers: {{"Idempotency-Key": key}}, body: JSON.stringify(input) }}),
   exportCsv: (query: Omit<ListQuery, "page" | "page_size"> = {{}}) => requestText(listPath("{path}_export.csv", query)),
   downloadCsv: (query: Omit<ListQuery, "page" | "page_size"> = {{}}) => downloadResourceCsv(listPath("{path}_export.csv", query), "{table}.csv"),
   importCsv: (csv: string, batch: string) => request<BulkResult>("{path}_import.csv", {{ method: "POST", headers: {{ "Content-Type": "text/csv", "Idempotency-Key": batch }}, body: csv }}),

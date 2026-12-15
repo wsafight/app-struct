@@ -13,12 +13,12 @@ pub(super) fn export(_entity: &EntityIr, context: &BulkContext<'_>) -> TokenStre
             use axum::response::IntoResponse as _;
             use sift_query::SearchEntity as _;
             use futures_util::TryStreamExt as _;
-            if query.page.is_some() || query.page_size.is_some() || query.cursor.is_some() || query.limit.is_some() || query.direction.is_some() {
+            if query.page.is_some() || query.page_size.is_some() {
                 return Err(ApiError::InvalidQuery("CSV exports the complete filtered result; pagination is not accepted".to_owned()));
             }
             let context = state.context(&headers).await?;
             if !state.extensions.#policy().can_list(&context).await? { return Err(access_denied(&context)); }
-            let select = filtered_select(&context, &query)?;
+            let select = filtered_select(&state, &context, &query).await?;
             let fields = selected_fields(&context, query.fields.as_deref())?;
             let order = crate::database::resource_order::<#module::Model>(query.sort.as_deref(), |field| field_read_allowed(&context, field))?;
             let transaction = state.database.begin().await?;

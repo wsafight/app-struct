@@ -83,8 +83,6 @@ describe("validateResourceSearch", () => {
     ).toEqual({
       page: 10000,
       page_size: 50,
-      cursor: "djE6cHJvamVjdC0x",
-      direction: "previous",
       sort: "-created_at",
       q: "quarterly report",
       trash: "1",

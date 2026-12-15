@@ -14,7 +14,9 @@ fn release_manifest_detects_changed_and_unsafe_artifacts() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, content).unwrap();
     }
-    write_manifest(project.path(), Path::new("build/backend")).unwrap();
+    fs::write(project.path().join("appstruct.yaml"), "version: 1\n").unwrap();
+    let source = crate::agent::plan::source_id(project.path()).unwrap();
+    write_manifest(project.path(), Path::new("build/backend"), &source).unwrap();
     let manifest = verify_manifest(project.path()).unwrap();
     assert_eq!(manifest.files.len(), 5);
     assert_eq!(manifest.files[0].path, "appstruct.lock");
@@ -50,9 +52,11 @@ fn release_manifest_rejects_unlisted_and_missing_required_artifacts() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, content).unwrap();
     }
+    fs::write(project.path().join("appstruct.yaml"), "version: 1\n").unwrap();
     write_manifest(
         project.path(),
         Path::new(".appstruct/cache/backend-target/release/appstruct-generated-backend"),
+        &crate::agent::plan::source_id(project.path()).unwrap(),
     )
     .unwrap();
 
@@ -116,9 +120,7 @@ fn deploy_config_renders_fly_and_railway_without_secrets_and_supports_check() {
         ExitCode::SUCCESS
     );
     let fly = fs::read_to_string(temp.path().join("deploy/fly.toml")).unwrap();
-    assert!(
-        fly.contains("release_command = \"/usr/local/bin/appstruct --project /app migrate apply\"")
-    );
+    assert!(!fly.contains("release_command"));
     assert!(fly.contains("path = \"/health/ready\""));
     assert_eq!(
         run(
@@ -158,7 +160,7 @@ fn deploy_config_renders_fly_and_railway_without_secrets_and_supports_check() {
     );
     let railway = fs::read_to_string(temp.path().join("deploy/railway.json")).unwrap();
     assert!(railway.contains("\"healthcheckPath\": \"/health/ready\""));
-    assert!(railway.contains("\"migrate\""));
+    assert!(!railway.contains("preDeployCommand"));
 }
 
 #[test]

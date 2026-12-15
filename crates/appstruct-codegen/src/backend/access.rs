@@ -192,6 +192,7 @@ pub(super) fn transition_allowed(
 pub(super) fn operation_allowed(rule: &AccessRuleIr) -> TokenStream {
     match rule {
         AccessRuleIr::Public => quote! { true },
+        AccessRuleIr::Deny => quote! { false },
         AccessRuleIr::Authenticated => quote! { context.actor().is_some() },
         AccessRuleIr::Role { role } => {
             quote! { context.actor().is_some_and(|actor| actor.has_role(#role)) }
@@ -218,6 +219,7 @@ fn condition(
 ) -> Result<TokenStream, CodegenError> {
     Ok(match rule {
         AccessRuleIr::Public => quote! { Some(Condition::all()) },
+        AccessRuleIr::Deny => quote! { None::<Condition> },
         AccessRuleIr::Authenticated => {
             quote! { context.actor().map(|_| Condition::all()) }
         }
@@ -275,6 +277,7 @@ fn allowed(
 ) -> Result<TokenStream, CodegenError> {
     Ok(match rule {
         AccessRuleIr::Public => quote! { true },
+        AccessRuleIr::Deny => quote! { false },
         AccessRuleIr::Authenticated => quote! { context.actor().is_some() },
         AccessRuleIr::Role { role } => {
             quote! { context.actor().is_some_and(|actor| actor.has_role(#role)) }

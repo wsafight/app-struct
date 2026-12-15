@@ -216,6 +216,7 @@ fn decode_entity(name: &str, entry: &MappingEntry) -> Result<SurfaceEntity, Diag
             "access",
             "tenant",
             "tenant_index",
+            "revision_column",
             "audit",
             "soft_delete",
             "display_field",
@@ -244,6 +245,7 @@ fn decode_entity(name: &str, entry: &MappingEntry) -> Result<SurfaceEntity, Diag
         .unwrap_or_default();
 
     Ok(SurfaceEntity {
+        revision_column: optional_string(mapping, "revision_column", "entity `revision_column`")?,
         name: Located {
             value: name.to_owned(),
             span: entry.key_span.clone(),
@@ -414,7 +416,7 @@ fn decode_dashboard(entry: Option<&MappingEntry>) -> Result<Option<SurfaceDashbo
         let widget = expect_mapping(item, "dashboard widget")?;
         ensure_known_keys(
             widget,
-            &["id", "title", "entity", "chart", "span"],
+            &["id", "title", "entity", "chart", "span", "filters"],
             "dashboard widget",
         )?;
         let id = required(widget, "id", &item.span)
@@ -426,7 +428,14 @@ fn decode_dashboard(entry: Option<&MappingEntry>) -> Result<Option<SurfaceDashbo
             .and_then(|e| expect_string(&e.value, "widget `chart`"))?;
         let span = optional_u64(widget, "span")?
             .map_or(6u8, |v| u8::try_from(v.value).unwrap_or(12).clamp(1, 12));
+        let mut filters = std::collections::BTreeMap::new();
+        if let Some(entry) = widget.get("filters") {
+            for (name, value) in expect_mapping(&entry.value, "widget `filters`")? {
+                filters.insert(name.clone(), expect_string(&value.value, "filter value")?);
+            }
+        }
         widgets.push(SurfaceDashboardWidget {
+            filters,
             id,
             title: widget_title,
             entity,

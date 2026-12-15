@@ -117,14 +117,10 @@ pub(crate) fn build_ir(
         .iter()
         .map(|entity| entity.name.value.clone())
         .collect::<BTreeSet<_>>();
-    let known_values = value_objects
-        .iter()
-        .map(|value| value.name.value.clone())
-        .collect::<BTreeSet<_>>();
     let (mut entities, mut relations, seeds) = lower_entities(
         surface_entities,
         &known_entities,
-        &known_values,
+        &value_objects,
         &features.auth,
         root.tenant.sortable_indexes,
         &mut diagnostics,
@@ -344,7 +340,7 @@ fn validate_entity_graph(
 fn lower_entities(
     surface_entities: Vec<SurfaceEntity>,
     known_entities: &BTreeSet<String>,
-    known_values: &BTreeSet<String>,
+    known_values: &[crate::surface::SurfaceValueObject],
     auth: &AuthIr,
     tenant_sortable_indexes: bool,
     diagnostics: &mut Vec<Diagnostic>,
@@ -413,21 +409,44 @@ fn inject_system_fields(
     fields: &mut Vec<appstruct_ir::FieldIr>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    let column = entity
+        .revision_column
+        .as_ref()
+        .map_or("revision", |column| column.value.as_str());
     let revision_conflict = entity.fields.iter().find(|field| {
-        field
-            .column
-            .as_ref()
-            .map_or(field.name.value.as_str(), |column| column.value.as_str())
-            == "revision"
+        field.name.value == "revision"
+            || field
+                .column
+                .as_ref()
+                .map_or(field.name.value.as_str(), |column| column.value.as_str())
+                == column
     });
     if let Some(field) = revision_conflict {
         diagnostics.push(Diagnostic::error(
             "AS2012",
-            "`revision` is reserved for optimistic concurrency control",
+            format!("`{column}` is reserved for optimistic concurrency control"),
             field.span.clone(),
         ));
     } else {
-        fields.push(revision_field(entity_id));
+        let mut revision = revision_field(entity_id);
+        if let Some(name) = &entity.revision_column {
+            if column.len() > 63
+                || !column.starts_with(|ch: char| ch.is_ascii_lowercase())
+                || !column
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+                || matches!(column, "tenant_id" | "deleted_at")
+            {
+                diagnostics.push(Diagnostic::error(
+                    "AS2012",
+                    "invalid or reserved revision column",
+                    name.span.clone(),
+                ));
+            } else {
+                revision.column_name.clone_from(&name.value);
+            }
+        }
+        fields.push(revision);
     }
     if entity.tenant_scoped {
         if let Some(field) = entity.fields.iter().find(|field| {
@@ -604,7 +623,25 @@ fn lower_dashboard(
             ));
             continue;
         }
+        let mut filters = std::collections::BTreeMap::new();
+        for (name, value) in &widget.filters {
+            let field = entity.fields.iter().find(|field| {
+                field.rust_name == *name && field.capabilities.filterable && field.mask.is_none()
+            });
+            if value.value.is_empty() || field.is_none_or(|field| {
+                matches!(&field.ty, FieldTypeIr::Enum { values } if !values.contains(&value.value))
+            }) {
+                diagnostics.push(Diagnostic::error(
+                    "AS2055",
+                    format!("invalid filter `{name}` on dashboard widget `{}`", widget.id.value),
+                    value.span.clone(),
+                ).with_help("use a filterable unmasked field and a valid nonempty value"));
+                continue;
+            }
+            filters.insert(name.clone(), value.value.clone());
+        }
         widgets.push(appstruct_ir::DashboardWidgetIr {
+            filters,
             id: widget.id.value.clone(),
             title: widget.title.as_ref().map(|t| t.value.clone()),
             entity: entity.id.clone(),

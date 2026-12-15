@@ -1,16 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { useRealtimeResource } from "../realtime/useRealtimeResource";
+import { filterParameters, reportDrilldown } from "../pages/resource-list/report-query";
 import { lazy, Suspense } from "react";
 import type { AggregateQuery } from "../generated/client";
 import { resources } from "../generated/resources";
 import { Link, useNavigate } from "../navigation";
 import {
   aggregateChartRows,
+  aggregateGroupKey,
   aggregateGroupOptions,
   aggregateMetricOptions,
 } from "../pages/resource-list/ResourceInsights";
 import { resourceQueryKeys } from "../query";
 import {
   canAccessResource,
+  canAccessRule,
   errorMessage,
   type ChartDefinition,
   type ResourceDefinition,
@@ -29,6 +34,7 @@ interface DashboardWidgetConfig {
   title?: string | null;
   entityId: string;
   chart: string;
+  filters: Record<string, string>;
   span: number;
 }
 
@@ -47,6 +53,9 @@ export function DashboardPage() {
       const chart = resource?.charts?.find((item) => item.name === widget.chart);
       if (!resource || !chart || !canAccessResource(resource, "list", actor))
         return null;
+      if (!Object.keys(widget.filters).every((name) => resource.fields.some((field) =>
+        field.name === name && canAccessRule(field.readAccess ?? {mode:"public"}, actor),
+      ))) return null;
       return { widget, resource, chart };
     })
     .filter(
@@ -59,6 +68,7 @@ export function DashboardPage() {
       } => item !== null,
     );
 
+  useRealtimeResource(visibleWidgets.map(({resource}) => resource));
   return (
     <main className="page">
       <header className="page-header">
@@ -103,6 +113,7 @@ function DashboardWidgetCard({
   const groupBy = chart.dimension ?? "";
   const metric = chart.measure;
   const aggregateQuery: AggregateQuery = {
+    filters: widget.filters,
     metrics: [metric],
     group_by: groupBy ? [groupBy] : undefined,
     limit: chart.limit,
@@ -112,7 +123,7 @@ function DashboardWidgetCard({
   const aggregate = useQuery({
     queryKey: resourceQueryKeys.aggregate(
       resource.id,
-      JSON.stringify(aggregateQuery),
+      JSON.stringify([aggregateQuery, actor?.id, actor?.roles]),
     ),
     queryFn: ({ signal }) => resource.api.aggregate(aggregateQuery, { signal }),
   });
@@ -126,7 +137,8 @@ function DashboardWidgetCard({
     ? aggregateChartRows(aggregateRows, groupBy, metricKey)
     : null;
   const span = Math.min(12, Math.max(1, widget.span || 6));
-  const detailPath = `/${resource.slug}?summary=1&report_chart=${encodeURIComponent(chart.name)}`;
+  const parameters = filterParameters(widget.filters);
+  const detailPath = `/${resource.slug}?${parameters}`;
 
   return (
     <article
@@ -138,6 +150,9 @@ function DashboardWidgetCard({
           <h2>{t(widget.title ?? chart.label)}</h2>
           <span className="muted">{resource.label}</span>
         </div>
+        <button type="button" title={t("Refresh")} aria-label={t("Refresh")} disabled={aggregate.isFetching} onClick={() => void aggregate.refetch()}>
+          <RefreshCw size={17} />
+        </button>
         <Link to={detailPath}>{t("View details")}</Link>
       </div>
       {aggregate.isPending && (
@@ -151,7 +166,7 @@ function DashboardWidgetCard({
       {!aggregate.isPending && !aggregate.error && (!groupBy || chart.type === "kpi") && (
         <div className="insight-value">
           <span>{metricLabel}</span>
-          <strong>{formatWidgetValue(aggregateRows[0]?.[metricKey])}</strong>
+          <Link to={detailPath}><strong>{formatWidgetValue(aggregateRows[0]?.[metricKey])}</strong></Link>
         </div>
       )}
       {!aggregate.isPending && !aggregate.error && groupBy && chart.type !== "kpi" && (
@@ -165,8 +180,9 @@ function DashboardWidgetCard({
                 rows={chartRows}
                 metricLabel={metricLabel}
                 groupLabel={groupLabel}
-                onSelect={() => {
-                  void navigate(detailPath);
+                onSelect={(index) => {
+                  const next = reportDrilldown(parameters, groupBy, aggregateRows[index]?.[aggregateGroupKey(groupBy)]);
+                  if (next !== undefined) void navigate(`/${resource.slug}?${next}`);
                 }}
               />
             </Suspense>

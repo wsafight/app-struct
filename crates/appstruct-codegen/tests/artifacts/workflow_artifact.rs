@@ -22,6 +22,54 @@ fn artifact_text<'a>(artifacts: &'a [Artifact], path: &str) -> &'a str {
 }
 
 #[test]
+fn close_reason_is_transition_only_and_is_visible_to_policy() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../starters/b2b-crm-ticketing");
+    let ir = compile_project(&project).unwrap();
+    let artifacts = plan(&ir).unwrap();
+    let api = artifact_text(&artifacts, "backend/src/api/ticket.rs");
+    let inputs =
+        &api[api.find("pub struct CreateInput").unwrap()..api.find("pub fn router").unwrap()];
+    assert!(!inputs.contains("close_reason"));
+    let assignment = api
+        .find("candidate.close_reason = Some(payload.reason.clone())")
+        .unwrap();
+    let policy = api[assignment..].find(".can_transition(").unwrap();
+    assert!(api[assignment + policy..].contains("candidate.update(&transaction)"));
+    let openapi: Value =
+        serde_json::from_str(artifact_text(&artifacts, "openapi/openapi.json")).unwrap();
+    assert_eq!(
+        openapi["components"]["schemas"]["Ticket"]["properties"]["close_reason"]["readOnly"],
+        true
+    );
+    assert!(
+        artifact_text(&artifacts, "web/src/generated/client.ts")
+            .contains("close: (id: string, input: CloseTicketInput)")
+    );
+    for (key, value) in [
+        ("id", "reason"),
+        ("status", "reason"),
+        ("close_reason", "unknown"),
+    ] {
+        let mut invalid = ir.clone();
+        let ticket = invalid
+            .entities
+            .iter_mut()
+            .find(|entity| entity.api_name == "Ticket")
+            .unwrap();
+        let close = ticket
+            .workflow
+            .as_mut()
+            .unwrap()
+            .transitions
+            .iter_mut()
+            .find(|item| item.name == "close")
+            .unwrap();
+        close.assign.insert(key.into(), value.into());
+        assert!(plan(&invalid).is_err());
+    }
+}
+
+#[test]
 fn workflow_is_generated_as_a_dedicated_mutation_contract() {
     let artifacts = artifacts();
     let api = artifact_text(&artifacts, "backend/src/api/order.rs");
@@ -66,6 +114,8 @@ fn workflow_is_published_to_openapi_typescript_and_web() {
     let client = artifact_text(&artifacts, "web/src/generated/client.ts");
     assert!(client.contains("export type OrderWorkflowTransition"));
     assert!(client.contains("reject: (id: string, input: RejectOrderInput)"));
+    assert!(client.contains("[action: \"reject\", input: RejectOrderInput]"));
+    assert!(!client.contains("action: OrderWorkflowTransition, input: unknown"));
     assert!(client.contains("member, true"));
     let resources = artifact_text(&artifacts, "web/src/generated/resources.ts");
     assert!(resources.contains("workflow: { field: \"status\""));

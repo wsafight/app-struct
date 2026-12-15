@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { resourceLayout } from "./ui";
 import type { FilterExpression } from "./generated/client";
 import { useSearchParams, validateResourceSearch } from "./navigation";
 import {
@@ -15,28 +16,16 @@ export function parseResourceQuery(
 ) {
   const search = validateResourceSearch(Object.fromEntries(parameters));
   const pageSize = search.page_size ?? 25;
-  const sort = search.sort ?? "";
+  const sort = search.sort ?? resourceLayout(resource.id).sort ?? "";
   const trashMode = resource.softDelete && search.trash === "1";
-  const cursorMode = !trashMode && search.pagination === "cursor";
-  const cursor = cursorMode ? search.cursor : undefined;
-  const page = cursorMode && !cursor ? 1 : (search.page ?? 1);
+  const page = search.page ?? 1;
   const filters = buildResourceFilterQuery(fields, parameters);
   return {
     page,
     pageSize,
     sort,
     trashMode,
-    cursorMode,
-    query: cursorMode
-      ? {
-          cursor,
-          direction: cursor ? (search.direction ?? "next") : undefined,
-          limit: pageSize,
-          sort: sort || undefined,
-          q: search.q || undefined,
-          ...filters,
-        }
-      : {
+    query: {
           page,
           page_size: pageSize,
           sort: sort || undefined,
@@ -67,8 +56,6 @@ export function useResourceUrlController(resource: ResourceDefinition) {
         else next.delete(name);
         if (name !== "page") {
           next.delete("page");
-          next.delete("cursor");
-          next.delete("direction");
         }
         return next;
       },
@@ -93,20 +80,7 @@ export function useResourceUrlController(resource: ResourceDefinition) {
         });
         if (resetPagination) {
           next.delete("page");
-          next.delete("cursor");
-          next.delete("direction");
         }
-        return next;
-      });
-    },
-    moveCursor(cursor: string, direction: "next" | "previous", page: number) {
-      setSearchParams((current) => {
-        const next = new URLSearchParams(current);
-        next.set("cursor", cursor);
-        if (direction === "previous") next.set("direction", direction);
-        else next.delete("direction");
-        if (page > 1) next.set("page", String(page));
-        else next.delete("page");
         return next;
       });
     },
@@ -131,12 +105,16 @@ export function buildResourceFilterQuery(
 ) {
   return {
     where: parseFilterExpression(searchParams.get("where")),
-    filters: Object.fromEntries(
-      fields.map((field) => [
+    filters: Object.fromEntries([
+      ...Array.from(searchParams).flatMap(([key, value]) => {
+        const match = /^filter\[(related\.\w+\.\w+(?:\.\w+)?)\]$/.exec(key);
+        return match ? [[match[1], value]] : [];
+      }),
+      ...fields.map((field) => [
         field.name,
         searchParams.get(`filter[${field.name}]`) ?? "",
       ]),
-    ),
+    ]),
     range_filters: Object.fromEntries(
       fields.filter(supportsRange).map((field) => [
         field.name,

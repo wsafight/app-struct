@@ -75,8 +75,8 @@ pub(super) fn source(ir: &AppIr) -> String {
         )
         .replace("__FILE_PAGE__", if ir.file.enabled { "const FilesPage = lazy(() => import(\"../file/FilesPage\").then(({ FilesPage: component }) => ({ default: component })));" } else { "" })
         .replace("__FILE_ROUTE__", if ir.file.enabled { "    { path: \"/files\", component: FilesPage }," } else { "" })
-        .replace("__PRODUCT_PAGES__", &format!("{}\n{}", if ir.tenant.enabled { "const TeamPage = lazy(() => import(\"../product/ProductPages\").then(({ TeamPage: component }) => ({ default: component })));\nconst CreditsPage = lazy(() => import(\"../product/ProductPages\").then(({ CreditsPage: component }) => ({ default: component })));" } else { "" }, if report { "const TaskCenterPage = lazy(() => import(\"../product/TaskCenterPage\").then(({ TaskCenterPage: component }) => ({ default: component })));" } else { "" }))
-        .replace("__PRODUCT_ROUTES__", &format!("{}\n{}", if ir.tenant.enabled { "{ path: \"/team\", component: TeamPage },\n{ path: \"/credits\", component: CreditsPage }," } else { "" }, if report { "{ path: \"/results\", component: TaskCenterPage }," } else { "" }))
+        .replace("__PRODUCT_PAGES__", &format!("{}\n{}", if ir.tenant.enabled { "const TeamPage = lazy(() => import(\"../product/ProductPages\").then(({ TeamPage: component }) => ({ default: component })));\nconst CreditsPage = lazy(() => import(\"../product/ProductPages\").then(({ CreditsPage: component }) => ({ default: component })));" } else { "" }, "const TaskCenterPage = lazy(() => import(\"../product/TaskCenterPage\").then(({ TaskCenterPage: component }) => ({ default: component })));"))
+        .replace("__PRODUCT_ROUTES__", &format!("{}\n{}", if ir.tenant.enabled { "{ path: \"/team\", component: TeamPage },\n{ path: \"/credits\", component: CreditsPage }," } else { "" }, "{ path: \"/results\", component: TaskCenterPage },"))
         .replace(
             "__REACT_IMPORT__",
             "import { lazy, useState } from \"react\";",
@@ -231,7 +231,7 @@ pub(super) fn layout_source(ir: &AppIr) -> String {
     let tenant = ir.tenant.enabled;
     include_str!("../../templates/web/LayoutAuthenticated.tsx")
         .replace("__HISTORY_ICON__", if audit { ", History" } else { "" })
-        .replace("__REPORT_ICON__", if report { ", FileText" } else { "" })
+        .replace("__REPORT_ICON__", ", FileText")
         .replace("__BILLING_ICON__", if billing { ", CreditCard" } else { "" })
         .replace(
             "__AUDIT_RESOURCE_IMPORT__",
@@ -286,7 +286,7 @@ pub(super) fn layout_source(ir: &AppIr) -> String {
             if report {
                 "        <NavLink to=\"/reports\"><FileText size={15} /> {uiText(\"reports\")}</NavLink><NavLink to=\"/results\"><FileText size={15} /> {t(\"Tasks and results\")}</NavLink>"
             } else {
-                ""
+                "        <NavLink to=\"/results\"><FileText size={15} /> {t(\"Tasks and results\")}</NavLink>"
             },
         )
         .replace(

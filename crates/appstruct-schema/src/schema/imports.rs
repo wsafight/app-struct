@@ -7,6 +7,11 @@ pub(super) fn table() -> TableSchema {
         name: "_appstruct_import_batches".to_owned(),
         columns: vec![
             column("scope", DatabaseType::Text, false, true),
+            column("actor_id", DatabaseType::Uuid, true, false),
+            column("tenant_id", DatabaseType::Uuid, true, false),
+            column("resource", DatabaseType::Text, false, false),
+            column("operation", DatabaseType::Text, false, false),
+            column("batch_id", DatabaseType::Uuid, false, false),
             column("request_digest", DatabaseType::Text, false, false),
             column("result", DatabaseType::Json, true, false),
             ColumnSchema {

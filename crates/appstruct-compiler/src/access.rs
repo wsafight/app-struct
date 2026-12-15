@@ -103,6 +103,7 @@ fn lower_rule(
 ) -> Option<AccessRuleIr> {
     let lowered = match &rule.value {
         SurfaceAccessRule::Public => AccessRuleIr::Public,
+        SurfaceAccessRule::Deny => AccessRuleIr::Deny,
         SurfaceAccessRule::Authenticated => {
             require_auth(auth, rule, diagnostics)?;
             AccessRuleIr::Authenticated
@@ -150,7 +151,7 @@ fn lower_rule(
                     "AS3030",
                     format!("access rule references undeclared role `{role_name}`"),
                     rule.span.clone(),
-                ));
+                ).with_help(format!("Choose an explicitly declared role: {}. Confirm the access change before applying it.",auth.roles.join(", "))));
                 return None;
             }
             AccessRuleIr::Role {
@@ -268,6 +269,7 @@ fn flatten(rules: Vec<AccessRuleIr>, any: bool) -> Vec<AccessRuleIr> {
 fn access_key(rule: &AccessRuleIr) -> String {
     match rule {
         AccessRuleIr::Public => "0:public".to_owned(),
+        AccessRuleIr::Deny => "0:deny".to_owned(),
         AccessRuleIr::Authenticated => "1:authenticated".to_owned(),
         AccessRuleIr::Role { role } => format!("2:role:{role}"),
         AccessRuleIr::Owner { field } => format!("3:owner:{field}"),

@@ -39,6 +39,7 @@ import { ResourceInsights } from "./resource-list/ResourceInsights";
 import { revisionMap } from "./resource-list/revisions";
 import { ResourceTable } from "./resource-list/ResourceTable";
 import { SavedViews } from "./resource-list/SavedViews";
+import { resourceLayout } from "../ui";
 import { useCsvTransfer } from "./resource-list/useCsvTransfer";
 import { CsvImportDialog } from "./resource-list/CsvImportDialog";
 import {
@@ -65,10 +66,8 @@ export function ResourceList({
     page,
     pageSize,
     sort,
-    cursorMode,
     filterFields,
     updateParam,
-    moveCursor,
   } = url;
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -84,25 +83,32 @@ export function ResourceList({
         (field) =>
           field.kind !== "json" &&
           canAccessRule(field.readAccess ?? { mode: "public" }, actor),
+      ).sort((left, right) =>
+        Number(right.name === resource.displayField) - Number(left.name === resource.displayField),
       ),
     [actor, resource],
   );
   const visibleFields = useMemo(
-    () => resolveVisibleFields(listFields, searchParams.get("columns")),
-    [listFields, searchParams],
+    () => resolveVisibleFields(listFields, searchParams.get("columns") ?? resourceLayout(resource.id).columns?.join(",") ?? null),
+    [listFields, searchParams, resource.id],
   );
   const listCacheKey = listQueryKey(searchParams);
   const controller = useResourceListController(resource, {
     cacheKey: listCacheKey,
     trashMode,
-    cursorMode,
     query: {
       ...url.query,
       fields: listProjectionFields(resource, visibleFields, actor),
     },
     onChangeSuccess: () => setRowSelection({}),
   });
-  const { records, total, totalExact, nextCursor, previousCursor } = controller;
+  const { records, total } = controller;
+  const counted = !controller.pending && !controller.loadError;
+  useEffect(() => {
+    if (counted && controller.page && controller.page !== page) {
+      updateParam("page", String(controller.page), true);
+    }
+  }, [counted, controller.page, page, updateParam]);
 
   useEffect(() => {
     setSearch(new URLSearchParams(listCacheKey).get("q") ?? "");
@@ -112,12 +118,7 @@ export function ResourceList({
   useEffect(() => {
     setRowSelection({});
   }, [controller.dataUpdatedAt]);
-  useRealtimeResource({
-    enabled: controller.canList,
-    resourceId: resource.id,
-    resourceSlug: resource.slug,
-    eventPrefix: resource.eventPrefix,
-  });
+  useRealtimeResource(controller.canList ? [resource] : []);
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -205,6 +206,9 @@ export function ResourceList({
     },
   });
   const bulk = useBulkActions({
+    query: url.query,
+    total: counted ? total : 0,
+    scope: listCacheKey,
     resource,
     records,
     rowSelection,
@@ -247,13 +251,7 @@ export function ResourceList({
             {trashMode ? t("{0} trash", { 0: resource.label }) : resource.label}
           </h1>
           <p>
-            {cursorMode
-              ? t("{0} records on this page", {
-                  0: formatNumber(records.length),
-                })
-              : totalExact
-                ? t("{0} records", { 0: formatNumber(total) })
-                : t("{0}+ records", { 0: formatNumber(total) })}
+            {counted && t("{0} records", { 0: formatNumber(total) })}
           </p>
         </div>
         <div className="toolbar">
@@ -389,6 +387,7 @@ export function ResourceList({
         </div>
       )}
       <ResourceTable
+          detailSearch={new URLSearchParams(Array.from(searchParams).filter(([key]) => key.startsWith("filter[related."))).toString()}
         resources={resources}
         resource={resource}
         actor={actor}
@@ -408,48 +407,21 @@ export function ResourceList({
         remove={remove}
         restore={restoreOne}
       />
-      <div className="pagination">
-        <span>
-          {cursorMode
-            ? t("Page {0}", { "0": page })
-            : totalExact
-              ? t("Page {0} of {1}", { "0": page, "1": pages })
-              : t("Page {0} of {1}+", { "0": page, "1": pages })}
-        </span>
+      {counted && <div className="pagination">
+        <span>{t("Page {0} of {1}", { "0": page, "1": pages })}</span>
         <div>
-          <button
-            className="icon-button"
-            disabled={cursorMode ? !previousCursor : page <= 1}
-            onClick={() =>
-              cursorMode && previousCursor
-                ? moveCursor(previousCursor, "previous", page - 1)
-                : updateParam("page", String(page - 1))
-            }
-            aria-label={t("Previous page")}
-          >
+          <button className="icon-button" disabled={page <= 1} onClick={() => updateParam("page", String(page - 1))} aria-label={t("Previous page")}>
             <ChevronLeft size={17} />
           </button>
-          <button
-            className="icon-button"
-            disabled={
-              cursorMode
-                ? !nextCursor
-                : totalExact
-                  ? page >= pages
-                  : page >= 10000 ||
-                    (page >= pages && records.length < pageSize)
-            }
-            onClick={() =>
-              cursorMode && nextCursor
-                ? moveCursor(nextCursor, "next", page + 1)
-                : updateParam("page", String(page + 1))
-            }
-            aria-label={t("Next page")}
-          >
+          <input key={page} type="number" aria-label={t("Go to page")} min={1} max={pages} defaultValue={page} disabled={!total}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && event.currentTarget.checkValidity() && event.currentTarget.value) updateParam("page", event.currentTarget.value);
+            }} />
+          <button className="icon-button" disabled={page >= pages} onClick={() => updateParam("page", String(page + 1))} aria-label={t("Next page")}>
             <ChevronRight size={17} />
           </button>
         </div>
-      </div>
+      </div>}
       <ConfirmDialog
         open={confirmation !== null}
         title={confirmation?.title ?? "Confirm action"}

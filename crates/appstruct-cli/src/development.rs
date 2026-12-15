@@ -93,6 +93,11 @@ impl<'project> DevSession<'project> {
         let database_mode = ir.database.dev_mode;
         let migration_policy = ir.database.dev_migration;
         let (database, database_url) = match database_mode {
+            _ if std::env::var_os("APPSTRUCT_ISOLATED_DATABASE_URL").is_some() => {
+                let url = isolated_url()?;
+                wait_for_database(&url, &stopping)?;
+                (ManagedDatabase::external(), url)
+            }
             DatabaseDevMode::Managed => {
                 let database = ManagedDatabase::start(project, &environment)?;
                 let url = environment
@@ -168,7 +173,7 @@ impl<'project> DevSession<'project> {
 
     fn reload(&mut self, changes: ProjectChanges) {
         if changes.specification {
-            self.reload_specification();
+            self.reload_specification(!changes.backend);
         } else if changes.backend {
             self.reload_backend();
         } else if changes.web {
@@ -176,8 +181,20 @@ impl<'project> DevSession<'project> {
         }
     }
 
-    fn reload_specification(&mut self) {
+    fn reload_specification(&mut self, allow_labels: bool) {
         println!("[appstruct] App Spec inputs changed; regenerating");
+        if allow_labels
+            && ProjectEnvironment::load(self.project).is_ok_and(|env| env == self.environment)
+        {
+            match crate::generation::refresh_labels(self.project) {
+                Ok(true) => {
+                    println!("[appstruct] refreshed resource labels without restarting services");
+                    return;
+                }
+                Ok(false) => (),
+                Err(error) => eprintln!("[appstruct] label refresh failed; rebuilding: {error}"),
+            }
+        }
         let result = match self.refresh_environment() {
             Ok(()) => prepare(
                 self.project,
@@ -255,6 +272,7 @@ impl<'project> DevSession<'project> {
         }
         let environment = ProjectEnvironment::load(self.project)?;
         let database_url = match self.database_mode {
+            _ if std::env::var_os("APPSTRUCT_ISOLATED_DATABASE_URL").is_some() => isolated_url()?,
             DatabaseDevMode::Managed => environment
                 .get("DATABASE_URL")
                 .unwrap_or_else(|| MANAGED_DATABASE_URL.to_owned()),
@@ -273,6 +291,17 @@ impl<'project> DevSession<'project> {
         self.database_url = database_url;
         Ok(())
     }
+}
+
+fn isolated_url() -> io::Result<String> {
+    let url = std::env::var("APPSTRUCT_ISOLATED_DATABASE_URL").unwrap_or_default();
+    if !url.starts_with("postgresql://postgres:")
+        || !url.contains("@127.0.0.1:")
+        || std::env::var("DATABASE_URL").as_ref() != Ok(&url)
+    {
+        return Err(io::Error::other("isolated workspace database changed"));
+    }
+    Ok(url)
 }
 
 impl Drop for DevSession<'_> {

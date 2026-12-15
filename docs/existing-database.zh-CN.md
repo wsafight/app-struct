@@ -4,6 +4,10 @@
 
 ## 1. 创建应用并读取结构
 
+在应用项目之外可用独立只读数据库账号设置 `APPSTRUCT_PREVIEW_URL`。执行 `appstruct preview --table tickets --column id --column subject --save tickets.json` 只检查权限和结构。再次执行 `appstruct preview --open tickets.json --show-rows --page 1 --page-size 25`，在终端确认 `yes` 才读取真实行。仅支持有可读主键的普通表和分区表；配置只保存库模式、表名和有序字段。使用数据库账号权限和数据库 RLS，不适用于需要应用层 Policy 的资源，后者必须在正式应用中预览。
+
+用 `appstruct --format json db pull --table accounts --table tickets` 指定范围，MCP 对应 `tables` 数组。`review.facts` 只描述目录中的结构；`requires_confirmation` 提醒确认关系含义、租户和权限；`unknown` 记录未建模部分。不可访问的指定表会中止拉取。保留草稿末尾的 `# appstruct.catalog:` 元数据行。之后使用相同选表参数加 `--diff` 或 `--check` 对比目录结构，不比较人工编写的权限和标签，不覆盖文件。该摘要不含行数据或默认值表达式，不能替代完整迁移预检。
+
 ```bash
 appstruct init imported-admin --template dashboard --database-mode external
 cd imported-admin
@@ -15,7 +19,9 @@ cd imported-admin
 appstruct db pull --schema public --output spec/imported.yaml --review
 ```
 
-逐表确认字段、关系、警告和访问策略。脚本可以使用 `--access authenticated`，或 `--access role --role admin`；这些策略要求应用启用相应的认证/RBAC 能力。默认 `--access none` 会省略访问策略，资源在补齐策略前无法编译。根据业务分别收紧 list/read/create/update/delete；例如只读资源可以把写操作限定给管理员。
+逐表确认字段、关系、警告和访问策略。`--access authenticated` 或 `--access role --role admin` 只配置 list/read，所有写操作均为 `{ deny: true }`。`--access none` 不生成策略，补齐前无法编译。按需单独修改操作与字段的 `access.write`，用 `plan` 审阅授权差异。
+
+以应用账号运行 `appstruct db check-writes --entity Ticket`，在只读事务中核对 public 表、实际 CRUD 授权、租户列、版本和审计写入依赖。非零退出表示不可放行。现有非空 bigint 版本列可用实体的 `revision_column: row_version` 映射，不要把它再声明为普通字段。所有外部写入者也必须递增版本。该检查不执行 Policy、不授权迁移、不修改源库。
 
 复合主键、跨 schema 关系、数组、生成列及不支持的类型会产生定位到表/字段的警告。处理这些警告后，再把 `spec/imported.yaml` 加入根文件 `includes`，并检查与模板示例实体的表名冲突。AppStruct 使用 `revision` 列进行并发控制；源库没有该列时，需要审阅相应的结构变更。
 

@@ -22,6 +22,16 @@ pub(crate) fn plan(ir: &AppIr) -> Vec<Artifact> {
         Artifact::text("web/rsbuild.config.ts", rsbuild_config(), ArtifactKind::Web),
         Artifact::text("web/rstest.config.ts", rstest_config(), ArtifactKind::Web),
         Artifact::text(
+            "web/src/generated/routes.ts",
+            routes_source(ir),
+            ArtifactKind::TypeScript,
+        ),
+        Artifact::text(
+            "web/src/components/GlobalSearch.tsx",
+            include_str!("../templates/web/GlobalSearch.tsx"),
+            ArtifactKind::Web,
+        ),
+        Artifact::text(
             "web/src/generated/resources.ts",
             resources::source(ir),
             ArtifactKind::TypeScript,
@@ -33,6 +43,28 @@ pub(crate) fn plan(ir: &AppIr) -> Vec<Artifact> {
         ),
     ]);
     artifacts
+}
+
+fn routes_source(ir: &AppIr) -> String {
+    let entries = ir.entities.iter().map(|entity| {
+        let name = &entity.rust_name;
+        let table = &entity.table_name;
+        let key = entity.fields.iter().find(|field| field.primary_key).expect("validated primary key");
+        let ty = if matches!(key.ty, appstruct_ir::FieldTypeIr::Integer) { "number" } else { "string" };
+        format!("  {name}: {{\n    list: (query?: URLSearchParams) => listPath({table:?}, query),\n    detail: (id: {ty}) => detailPath({table:?}, id),\n  }},")
+    }).collect::<Vec<_>>().join("\n");
+    format!(
+        r#"export function listPath(slug: string, query?: URLSearchParams) {{
+  return `/${{slug}}${{query?.size ? `?${{query}}` : ""}}`;
+}}
+export function detailPath(slug: string, id: number | string) {{
+  return `/${{slug}}/${{encodeURIComponent(String(id))}}`;
+}}
+export const routes = {{
+{entries}
+}} as const;
+"#
+    )
 }
 
 fn framework_files(ir: &AppIr) -> Vec<(&'static str, String)> {
@@ -285,7 +317,13 @@ fn tsconfig() -> &'static str {
     "noEmit": true,
     "jsx": "react-jsx",
     "types": ["@rsbuild/core/types"]
-    ,"paths": { "@appstruct/ui": ["./src/ui.tsx"] }
+    ,"paths": {
+      "@appstruct/ui": ["./src/ui.tsx"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"]
+    }
   },
   "include": ["src", "rsbuild.config.ts", "rstest.config.ts", "../../app/web"]
 }
@@ -301,6 +339,15 @@ import { pluginReact } from "@rsbuild/plugin-react";
 const { publicVars } = loadEnv({ prefixes: ["PUBLIC_", "VITE_"] });
 const setup = resolve(import.meta.dirname, "../../app/web/setup.ts");
 
+export const moduleResolution = {
+  aliasStrategy: "prefer-alias" as const,
+  alias: {
+    "@appstruct/ui": resolve(import.meta.dirname, "src/ui.tsx"),
+    react: resolve(import.meta.dirname, "node_modules/react"),
+    "react-dom": resolve(import.meta.dirname, "node_modules/react-dom"),
+  },
+};
+
 export default defineConfig({
   plugins: [pluginReact()],
   source: {
@@ -313,9 +360,7 @@ export default defineConfig({
     },
     define: publicVars,
   },
-  resolve: {
-    alias: { "@appstruct/ui": resolve(import.meta.dirname, "src/ui.tsx") },
-  },
+  resolve: moduleResolution,
   html: { template: "./index.html" },
   server: { host: "127.0.0.1", port: 5173 },
 });
@@ -325,8 +370,10 @@ export default defineConfig({
 fn rstest_config() -> &'static str {
     r#"import { defineConfig } from "@rstest/core";
 import { pluginReact } from "@rsbuild/plugin-react";
+import { moduleResolution } from "./rsbuild.config";
 
 export default defineConfig({
+  resolve: moduleResolution,
   plugins: [pluginReact()],
   testEnvironment: "happy-dom",
 });

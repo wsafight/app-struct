@@ -33,21 +33,14 @@ pub(super) fn key_constraints(
 ) -> Result<BTreeMap<(String, String), BTreeSet<String>>, MigrationError> {
     let rows = client
         .query(
-            r"SELECT tc.table_name, kcu.column_name, tc.constraint_type
-FROM information_schema.table_constraints tc
-JOIN information_schema.key_column_usage kcu
-  ON kcu.constraint_schema = tc.constraint_schema
- AND kcu.constraint_name = tc.constraint_name
-JOIN (
-  SELECT constraint_schema, constraint_name, COUNT(*) AS column_count
-  FROM information_schema.key_column_usage
-  GROUP BY constraint_schema, constraint_name
-) sizes
-  ON sizes.constraint_schema = tc.constraint_schema
- AND sizes.constraint_name = tc.constraint_name
-WHERE tc.table_schema = current_schema()
-  AND (tc.constraint_type = 'PRIMARY KEY'
-       OR (tc.constraint_type = 'UNIQUE' AND sizes.column_count = 1))",
+            r"SELECT relation.relname AS table_name, attribute.attname AS column_name,
+       CASE con.contype WHEN 'p' THEN 'PRIMARY KEY' ELSE 'UNIQUE' END AS constraint_type
+FROM pg_constraint con
+JOIN pg_class relation ON relation.oid = con.conrelid
+JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+JOIN pg_attribute attribute ON attribute.attrelid = relation.oid AND attribute.attnum = ANY(con.conkey)
+WHERE namespace.nspname = current_schema()
+  AND (con.contype = 'p' OR (con.contype = 'u' AND cardinality(con.conkey) = 1))",
             &[],
         )
         .map_err(|error| database_error("cannot inspect key constraints", &error))?;

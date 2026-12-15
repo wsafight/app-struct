@@ -185,6 +185,10 @@ impl Transaction {
         }
         Ok(guard)
     }
+    pub async fn start_read_snapshot(&self, tenant: Option<uuid::Uuid>) -> Result<(), DbErr> {
+        self.execute_unprepared("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY").await?;
+        self.set_tenant_context(tenant).await
+    }
     pub async fn set_tenant_context(&self, tenant: Option<uuid::Uuid>) -> Result<(), DbErr> {
         let value = tenant.map(|id| id.to_string()).unwrap_or_default();
         self.execute(Sql::bind(

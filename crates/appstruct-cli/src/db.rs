@@ -7,11 +7,13 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 mod access;
+mod evidence;
 mod output;
 mod preflight;
 mod preview;
 mod render;
 mod review;
+mod writes;
 
 use access::{resolve_access, valid_access_name};
 #[cfg(test)]
@@ -19,11 +21,17 @@ use output::resolve as resolve_output;
 
 #[derive(Clone, Debug, Subcommand)]
 pub(crate) enum DbCommand {
+    CheckWrites {
+        #[arg(long)]
+        entity: String,
+    },
     /// Create an App Spec draft from a live PostgreSQL schema.
     Pull {
         /// PostgreSQL schema to inspect.
         #[arg(long, default_value = "public")]
         schema: String,
+        #[arg(long = "table", conflicts_with = "review")]
+        tables: Vec<String>,
         /// Project-relative destination for the generated domain draft.
         #[arg(long, default_value = "spec/imported.yaml")]
         output: PathBuf,
@@ -75,6 +83,7 @@ struct PullResult<'path> {
     preview: preview::PullPreview,
     next_steps: Vec<String>,
     preflight: preflight::Preflight,
+    review: evidence::Review,
 }
 
 #[derive(Serialize)]
@@ -94,6 +103,7 @@ struct PullComparisonResult<'path> {
 #[derive(Clone, Copy)]
 struct PullOptions<'argument> {
     schema: &'argument str,
+    tables: &'argument [String],
     output: &'argument Path,
     mode: PullMode,
     review: bool,
@@ -103,6 +113,7 @@ struct PullOptions<'argument> {
 }
 
 struct PreparedPull {
+    review: evidence::Review,
     output_path: PathBuf,
     schema: String,
     draft: render::Draft,
@@ -111,8 +122,10 @@ struct PreparedPull {
 
 pub(crate) fn run(project: &Path, command: &DbCommand) -> ExitCode {
     match command {
+        DbCommand::CheckWrites { entity } => crate::agent::output(writes::check(project, entity)),
         DbCommand::Pull {
             schema,
+            tables,
             output,
             check,
             diff,
@@ -124,6 +137,7 @@ pub(crate) fn run(project: &Path, command: &DbCommand) -> ExitCode {
             project,
             PullOptions {
                 schema,
+                tables,
                 output,
                 mode: if *check {
                     PullMode::Check
@@ -182,6 +196,7 @@ fn pull(project: &Path, options: PullOptions<'_>) -> ExitCode {
             preview,
             next_steps: pull_next_steps(relative),
             preflight: prepared.preflight,
+            review: prepared.review,
         });
     } else {
         println!(
@@ -242,17 +257,14 @@ fn prepare_pull(
             ));
         }
     };
-    let output_path = match output::resolve(project, options.output, options.mode) {
-        Ok(path) => path,
-        Err(error) => {
-            return Err(crate::report::fail(
-                "AS6302",
-                crate::report::ErrorCategory::Project,
-                error.to_string(),
-                crate::report::ExitClass::Usage,
-            ));
-        }
-    };
+    let output_path = output::resolve(project, options.output, options.mode).map_err(|error| {
+        crate::report::fail(
+            "AS6302",
+            crate::report::ErrorCategory::Project,
+            error.to_string(),
+            crate::report::ExitClass::Usage,
+        )
+    })?;
     let environment = match crate::environment::ProjectEnvironment::load(project) {
         Ok(environment) => environment,
         Err(error) => {
@@ -290,9 +302,13 @@ fn prepare_pull(
             Err(exit) => return Err(exit),
         }
     } else {
-        (inspection.clone(), configured_access)
+        (
+            evidence::select(&inspection, options.tables)?,
+            configured_access,
+        )
     };
-    let draft = render::render_with_access(&selected, &access);
+    let mut draft = render::render_with_access(&selected, &access);
+    let review = evidence::collect(&selected, &mut draft);
     let preflight = preflight::build(project, options.output, &draft, &inspection, &database_url);
     if options.review {
         preflight::print(&preflight);
@@ -306,6 +322,7 @@ fn prepare_pull(
         }
     }
     Ok(Some(PreparedPull {
+        review,
         output_path,
         schema: inspection.name,
         draft,
@@ -342,7 +359,16 @@ fn compare_draft(
         Ok(existing) => existing,
         Err(error) => return read_error(output_path, &error),
     };
-    let current = existing == draft.source;
+    let Some(previous) = evidence::snapshot(&existing) else {
+        return crate::report::fail(
+            "AS6314",
+            crate::report::ErrorCategory::Validation,
+            "Missing db pull structure baseline; create a separate draft for review",
+            crate::report::ExitClass::Validation,
+        );
+    };
+    let expected = evidence::snapshot(&draft.source).expect("new draft includes catalog facts");
+    let current = previous == expected;
     let relative = output_path.strip_prefix(project).unwrap_or(output_path);
     if mode == PullMode::Check && !current {
         return crate::report::fail(
@@ -355,8 +381,8 @@ fn compare_draft(
             crate::report::ExitClass::Validation,
         );
     }
-    let diff = (mode == PullMode::Diff && !current)
-        .then(|| render_diff(relative, &existing, &draft.source));
+    let diff =
+        (mode == PullMode::Diff && !current).then(|| render_diff(relative, &previous, &expected));
     if crate::report::is_json() {
         let preview = preview::build(&draft);
         crate::report::success(&PullComparisonResult {

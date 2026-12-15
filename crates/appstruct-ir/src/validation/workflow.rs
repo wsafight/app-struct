@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 pub(super) fn validate_workflow(
     entity: &EntityIr,
     path: &str,
-    value_objects: &BTreeSet<&str>,
+    value_objects: &[crate::ValueObjectIr],
     errors: &mut Vec<IrValidationError>,
 ) {
     let Some(workflow) = &entity.workflow else {
@@ -59,7 +59,7 @@ fn validate_transitions(
     entity: &EntityIr,
     path: &str,
     values: &[String],
-    value_objects: &BTreeSet<&str>,
+    value_objects: &[crate::ValueObjectIr],
     errors: &mut Vec<IrValidationError>,
 ) {
     let workflow = entity
@@ -126,8 +126,20 @@ fn validate_transitions(
                 "cannot target one of its source states",
             );
         }
+        let object = value_objects
+            .iter()
+            .find(|item| transition.input.as_ref() == Some(&item.id));
+        for (target, source) in &transition.assign {
+            if !valid_binding(entity, object, target, source) {
+                push(
+                    errors,
+                    format!("{transition_path}.assign.{target}"),
+                    "invalid workflow assignment",
+                );
+            }
+        }
         if let Some(input) = &transition.input
-            && !value_objects.contains(input.as_str())
+            && object.is_none()
         {
             push(
                 errors,
@@ -142,6 +154,25 @@ fn validate_transitions(
             errors,
         );
     }
+}
+
+fn valid_binding(
+    entity: &EntityIr,
+    object: Option<&crate::ValueObjectIr>,
+    target: &str,
+    source: &str,
+) -> bool {
+    entity
+        .fields
+        .iter()
+        .any(|field| field.api_name == target && field.accepts_workflow_input())
+        && object.is_some_and(|value| {
+            value.fields.iter().any(|field| {
+                field.rust_name == source
+                    && field.required
+                    && matches!(field.ty, FieldTypeIr::String | FieldTypeIr::Text)
+            })
+        })
 }
 
 fn rust_variant_name(name: &str) -> String {

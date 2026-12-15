@@ -12,10 +12,14 @@ fn pro_vertical_starters_compile_and_generate_schema_with_rls_masks_computed_and
             ir.tenant.enabled && ir.tenant.rls,
             "{starter} should enable RLS"
         );
-        assert!(
-            ir.dashboard.as_ref().is_some_and(|d| d.widgets.len() == 2),
-            "{starter} should declare 2 cross-resource dashboard widgets"
-        );
+        let widgets = &ir.dashboard.as_ref().unwrap().widgets;
+        if starter.ends_with("crm-ticketing") {
+            assert_eq!(widgets.len(), 3);
+            assert_eq!(widgets[0].filters["priority"], "urgent");
+            assert_eq!(widgets[0].filters["status"], "open");
+        } else {
+            assert_eq!(widgets.len(), 2);
+        }
         let schema = appstruct_schema::extract(&ir)
             .unwrap_or_else(|error| panic!("{starter} schema extraction failed: {error}"));
         assert!(

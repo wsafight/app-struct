@@ -28,7 +28,7 @@ export function WorkflowActions({
   const [values, setValues] = useState<Record<string, InputValue>>({});
   const [inputError, setInputError] = useState<string | null>(null);
   const workflow = resource.workflow;
-  const capabilityKey = ["resource", resource.id, id, "workflow"] as const;
+  const capabilityKey = [...resourceQueryKeys.detail(resource.id, id), "workflow"] as const;
   const capabilityQuery = useQuery({
     queryKey: capabilityKey,
     queryFn: ({ signal }) => resource.api.transitions!(id, { signal }),
@@ -51,20 +51,10 @@ export function WorkflowActions({
     onSuccess: async (next) => {
       setSelected(null);
       queryClient.setQueryData(resourceQueryKeys.detail(resource.id, id), next);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: capabilityKey }),
-        queryClient.invalidateQueries({
-          queryKey: resourceQueryKeys.all(resource.id),
-        }),
-      ]);
+      await queryClient.invalidateQueries({queryKey: resourceQueryKeys.all(resource.id)});
     },
     onError: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: capabilityKey }),
-        queryClient.invalidateQueries({
-          queryKey: resourceQueryKeys.detail(resource.id, id),
-        }),
-      ]);
+      await queryClient.invalidateQueries({queryKey: resourceQueryKeys.detail(resource.id, id)});
     },
   });
 

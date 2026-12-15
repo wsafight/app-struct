@@ -246,11 +246,12 @@ fn workflow_source(index: &IrIndex<'_>, entity: &EntityIr) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "  workflow: {{ field: {:?}, transitions: [{transitions}] }},\n",
+        "  workflow: {{ field: {:?}, initial: {:?}, transitions: [{transitions}] }},\n",
         entity
             .workflow_field()
             .expect("IR validation guarantees workflow field exists")
             .rust_name,
+        workflow.initial,
     )
 }
 
@@ -322,7 +323,10 @@ fn field_source<'entity>(
             field.generated.is_some() || entity.is_workflow_field(field)
         ),
         format!("primaryKey: {}", field.primary_key),
-        format!("searchable: {}", field.capabilities.searchable),
+        format!(
+            "searchable: {}",
+            field.capabilities.searchable && field.mask.is_none()
+        ),
         format!("filterable: {}", field.capabilities.filterable),
         format!("sortable: {}", field.capabilities.sortable),
     ];

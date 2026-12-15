@@ -88,8 +88,62 @@ CREATE TABLE {schema}.tasks (
         .env("DATABASE_URL", &database_url)
         .output()
         .unwrap();
-    drop(guard);
+    assert_catalog_drift(guard, &project, &schema, &database_url);
+    assert_draft(&output, &project);
+}
 
+fn assert_catalog_drift(
+    mut guard: SchemaGuard,
+    project: &tempfile::TempDir,
+    schema: &str,
+    database_url: &str,
+) {
+    let comparison = || {
+        Command::new(env!("CARGO_BIN_EXE_appstruct"))
+            .arg("--project")
+            .arg(project.path())
+            .args([
+                "db",
+                "pull",
+                "--schema",
+                schema,
+                "--output",
+                "spec/pulled.yaml",
+                "--diff",
+                "--table",
+                "projects",
+                "--table",
+                "tasks",
+                "--format",
+                "json",
+            ])
+            .env("DATABASE_URL", database_url)
+            .output()
+            .unwrap()
+    };
+    let path = project.path().join("spec/pulled.yaml");
+    let edited = format!("# manual decision\n{}", fs::read_to_string(&path).unwrap());
+    fs::write(&path, &edited).unwrap();
+    let same: serde_json::Value = serde_json::from_slice(&comparison().stdout).unwrap();
+    assert_eq!(same["result"]["current"], true);
+    guard
+        .client
+        .batch_execute(&format!(
+            "ALTER TABLE {schema}.tasks ADD COLUMN internal_note text"
+        ))
+        .unwrap();
+    let changed: serde_json::Value = serde_json::from_slice(&comparison().stdout).unwrap();
+    assert!(
+        changed["result"]["diff"]
+            .as_str()
+            .unwrap()
+            .contains("internal_note")
+    );
+    assert_eq!(fs::read_to_string(path).unwrap(), edited);
+    drop(guard);
+}
+
+fn assert_draft(output: &std::process::Output, project: &tempfile::TempDir) {
     assert!(
         output.status.success(),
         "{}",
@@ -100,6 +154,10 @@ CREATE TABLE {schema}.tasks (
     assert_eq!(report["result"]["command"], "db");
     assert_eq!(report["result"]["action"], "pull");
     assert_eq!(report["result"]["entity_count"], 2);
+    assert_eq!(
+        report["result"]["review"]["facts"]["foreign_keys"][0]["target"],
+        "projects"
+    );
     let source = fs::read_to_string(project.path().join("spec/pulled.yaml")).unwrap();
     assert!(source.contains("  Project:\n"));
     assert!(source.contains("        values: [\"planned\", \"active\"]\n"));
@@ -221,7 +279,10 @@ fn database_pull_preflight_allows_omitted_tables_when_allow_unmanaged_tables_is_
     client
         .batch_execute(&format!(
             "CREATE SCHEMA {schema};
-             CREATE TABLE {schema}.\"_appstruct_import_batches\" (scope text PRIMARY KEY, request_digest text NOT NULL, result jsonb, created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP);
+             CREATE TABLE {schema}.\"_appstruct_import_batches\" (
+               scope text PRIMARY KEY, actor_id uuid, tenant_id uuid, resource text NOT NULL,
+               operation text NOT NULL, batch_id uuid NOT NULL, request_digest text NOT NULL,
+               result jsonb, created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP);
              CREATE TABLE {schema}.notes (id uuid PRIMARY KEY, title text NOT NULL, revision bigint NOT NULL DEFAULT 1);
              CREATE TABLE {schema}.legacy_audit (tenant_id uuid NOT NULL, seq bigint NOT NULL, PRIMARY KEY (tenant_id, seq));"
         ))

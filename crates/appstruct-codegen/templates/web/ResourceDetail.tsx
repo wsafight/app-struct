@@ -1,9 +1,13 @@
-import { t } from "../ui";
+import { resourceLayout, t } from "../ui";
+import { useQueries } from "@tanstack/react-query";
+import { resourceQueryKeys } from "../query";
+import { useRealtimeResource } from "../realtime/useRealtimeResource";
+import { filterParameters } from "./resource-list/report-query";
 import { ArrowLeft, Download, Edit3 } from "lucide-react";
 import { AsyncState } from "../components/AsyncState";
 import { useResourceDetailController } from "../controller";
 import { fileFieldApi } from "../generated/client";
-import { Link, useParams } from "../navigation";
+import { Link, useParams, useSearchParams } from "../navigation";
 import { RelationValue, recordLabel, useRelationRecords } from "../relations";
 import type { ResourceDefinition } from "../resource";
 import type { AppStructRegistry } from "../generated/registry";
@@ -29,15 +33,19 @@ export function ResourceDetail({
   registry?: AppStructRegistry;
 }) {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const actor = useResourceActor();
   const controller = useResourceDetailController(resource, id);
   const record = controller.record;
+  const groups = Object.entries(resourceLayout(resource.id).groups ?? {});
+  const remaining = resource.fields.filter((field) => !groups.some(([, names]) => names.includes(field.name)));
+  if (remaining.length) groups.push(["", remaining.map((field) => field.name)]);
   const relations = useRelationRecords(
     resources,
     record ? [record] : [],
     resource.fields,
   );
-  const relatedResources = id
+  const relatedResources = id && record && controller.canRead
     ? resources.flatMap((candidate) => {
         if (
           candidate.id === resource.id ||
@@ -52,14 +60,46 @@ export function ResourceDetail({
               field.filterable &&
               canAccessRule(field.readAccess ?? { mode: "public" }, actor),
           )
-          .map((field) => ({
-            key: `${candidate.id}:${field.name}`,
-            label: candidate.label,
-            fieldLabel: field.label,
-            to: `/${candidate.slug}?${new URLSearchParams({ [`filter[${field.name}]`]: id }).toString()}`,
-          }));
+          .flatMap((field) => {
+            const status = candidate.fields.find((item) =>
+              item.name === candidate.workflow?.field && item.filterable &&
+              canAccessRule(item.readAccess ?? { mode: "public" }, actor),
+            );
+            const initial = candidate.workflow?.initial;
+            const filters: Record<string, string> = { [field.name]: id };
+            const views = [{ label: field.label, filters }];
+            const path = `related.${candidate.name}.${field.name}`;
+            if (searchParams.has(`filter[${path}]`)) {
+              const matching = { ...filters };
+              for (const item of candidate.fields) {
+                const value = searchParams.get(`filter[${path}.${item.name}]`);
+                if (value && item.name !== field.name && item.filterable) matching[item.name] = value;
+              }
+              if (Object.keys(matching).length > 1) views.push({ label: t("Matching"), filters: matching });
+            }
+            if (status && initial && !views.some((view) => view.filters[status.name] === initial && Object.keys(view.filters).length === 2)) views.push({
+              label: initial, filters: { ...filters, [status.name]: initial },
+            });
+            return views.map(({label, filters}) => {
+              const params = filterParameters(filters);
+              return { candidate, filters, label, to: `/${candidate.slug}?${params}` };
+            });
+          });
       })
     : [];
+  useRealtimeResource(relatedResources.map(({candidate}) => candidate));
+  const totals = useQueries({
+    queries: relatedResources.map(({candidate, filters, to}) => ({
+      queryKey: [...resourceQueryKeys.lists(candidate.id), "related", to, actor?.id, actor?.roles],
+      queryFn: async ({signal}: {signal: AbortSignal}) =>
+        (await candidate.api.list({ filters, fields: [candidate.primaryKey], page_size: 1 }, {signal})).meta.total,
+      staleTime: 0,
+    })),
+  });
+  const visible = relatedResources.flatMap((related, index) => {
+    const query = totals[index];
+    return query.isSuccess ? [{...related, total: query.data}] : [];
+  });
 
   if (!controller.canRead) {
     return (
@@ -107,14 +147,18 @@ export function ResourceDetail({
       )}
       {record && (
         <>
-          <dl className="detail-grid">
-            {resource.fields
+          {groups.map(([label, names]) => {
+            const fields = names.flatMap((name) => resource.fields.filter((field) => field.name === name))
               .filter(
                 (field) =>
                   !isSemanticCompanion(field, resource.fields) &&
                   canAccessRule(field.readAccess ?? { mode: "public" }, actor),
-              )
-              .map((field) => (
+              );
+            if (!fields.length) return null;
+            return <section key={label}>
+            {label && <h2>{label}</h2>}
+            <dl className="detail-grid">
+            {fields.map((field) => (
                 <div key={field.name}>
                   <dt>{field.label}</dt>
                   <dd className={field.semantic ? "semantic-value" : undefined}>
@@ -153,21 +197,23 @@ export function ResourceDetail({
                   </dd>
                 </div>
               ))}
-          </dl>
-          {relatedResources.length > 0 && (
+            </dl>
+            </section>;
+          })}
+          {visible.length > 0 && (
             <section
               className="related-documents"
               aria-label={t("Related documents")}
             >
               <h2>{t("Related documents")}</h2>
               <div className="row-actions">
-                {relatedResources.map((related) => (
+                {visible.map((related) => (
                   <Link
-                    key={related.key}
+                    key={related.to}
                     className="secondary-button"
                     to={related.to}
                   >
-                    {related.label} ({related.fieldLabel})
+                    {related.candidate.label} ({related.label}) · {related.total}
                   </Link>
                 ))}
               </div>

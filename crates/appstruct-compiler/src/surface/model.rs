@@ -104,6 +104,7 @@ pub(crate) struct SurfaceDashboardWidget {
     pub title: Option<Located<String>>,
     pub entity: Located<String>,
     pub chart: Located<String>,
+    pub filters: BTreeMap<String, Located<String>>,
     pub span: u8,
 }
 
@@ -130,6 +131,7 @@ impl SurfaceDomain {
 
 #[derive(Clone, Debug)]
 pub(crate) struct SurfaceEntity {
+    pub revision_column: Option<Located<String>>,
     pub name: Located<String>,
     pub label: Option<Located<String>>,
     pub display_field: Option<Located<String>>,
@@ -171,6 +173,7 @@ pub(crate) struct SurfaceWorkflow {
 
 #[derive(Clone, Debug)]
 pub(crate) struct SurfaceWorkflowTransition {
+    pub assign: std::collections::BTreeMap<String, Located<String>>,
     pub name: Located<String>,
     pub from: Vec<Located<String>>,
     pub to: Located<String>,
@@ -298,6 +301,7 @@ pub(crate) struct SurfaceAccess {
 
 #[derive(Clone, Debug)]
 pub(crate) enum SurfaceAccessRule {
+    Deny,
     Public,
     Authenticated,
     Role(String),

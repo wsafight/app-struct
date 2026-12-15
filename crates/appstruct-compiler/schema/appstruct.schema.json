@@ -1059,6 +1059,11 @@
         "input": {
           "$ref": "#/$defs/typeName"
         },
+        "assign": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
         "access": {
           "$ref": "#/$defs/accessRule"
         }

@@ -19,7 +19,7 @@ fn soft_delete_resources_publish_trash_and_restore_contracts() {
     assert!(source.contains("active.deleted_at = Some"));
     assert!(source.contains("active.deleted_at = None"));
     assert!(source.contains("Result<Json<ListResponse<serde_json::Value>>, ApiError>"));
-    assert!(source.contains("ListMeta::Page"));
+    assert!(source.contains("meta: ListMeta {"));
     assert!(source.contains("let mut active = model.clone();"));
     let openapi = artifacts
         .iter()

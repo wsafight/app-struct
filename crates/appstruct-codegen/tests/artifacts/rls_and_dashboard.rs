@@ -96,9 +96,8 @@ entities:
     assert!(api.contains("state.begin_transaction("));
 }
 
-#[test]
-fn dashboard_generates_authenticated_manifest_and_web_page() {
-    let dir = write_project(
+fn dashboard_project() -> TempDir {
+    write_project(
         r"
 version: 1
 app:
@@ -125,6 +124,7 @@ dashboard:
       title: Total Tasks
       entity: Task
       chart: tasks_by_status
+      filters: { status: open }
       span: 6
 ",
         r"
@@ -170,18 +170,33 @@ entities:
       update: { authenticated: true }
       delete: { authenticated: true }
 ",
-    );
+    )
+}
+
+#[test]
+fn dashboard_generates_authenticated_manifest_and_web_page() {
+    let dir = dashboard_project();
     let ir = compile_project(dir.path()).expect("compile dashboard project");
     let artifacts = plan(&ir).expect("plan dashboard project");
 
     let lib = artifact(&artifacts, "backend/src/lib.rs");
     assert!(lib.contains(".route(\"/api/dashboard\", get(dashboard_manifest))"));
     assert!(lib.contains("if context.actor().is_none()"));
-    assert!(lib.contains("/api/tasks/aggregate"));
+    assert!(lib.contains("/api/tasks/_aggregate"));
+    assert_eq!(
+        ir.dashboard.as_ref().unwrap().widgets[0].filters["status"],
+        "open"
+    );
 
     let page = artifact(&artifacts, "web/src/dashboard/DashboardPage.tsx");
     assert!(page.contains("Executive Overview"));
     assert!(page.contains("tasks_by_status"));
+    assert!(page.contains("filters: widget.filters"));
+    assert!(page.contains("reportDrilldown"));
+    let app_yaml = dir.path().join("appstruct.yaml");
+    let source = fs::read_to_string(&app_yaml).unwrap();
+    fs::write(&app_yaml, source.replace("status: open", "title: open")).unwrap();
+    assert!(compile_project(dir.path()).is_err());
 
     let app = artifact(&artifacts, "web/src/app/App.tsx");
     assert!(app.contains("path: \"/dashboard\""));

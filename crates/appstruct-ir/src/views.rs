@@ -35,6 +35,8 @@ pub struct DashboardWidgetIr {
     pub title: Option<String>,
     pub entity: crate::EntityId,
     pub chart: String,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub filters: std::collections::BTreeMap<String, String>,
     pub span: u8,
 }
 

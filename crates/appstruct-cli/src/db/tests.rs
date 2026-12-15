@@ -136,6 +136,7 @@ fn pull_rejects_invalid_schema_names_and_output_paths() {
             run(
                 project.path(),
                 &DbCommand::Pull {
+                    tables: vec![],
                     schema: schema.to_owned(),
                     output: PathBuf::from(output),
                     check: false,

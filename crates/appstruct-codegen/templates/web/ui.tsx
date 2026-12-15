@@ -43,7 +43,18 @@ export type ThemeColor =
   | "danger-hover"
   | "danger-soft";
 
+export interface ResourceLayout {
+  columns?: string[];
+  sort?: string;
+  groups?: Record<string, string[]>;
+}
+
+export function resourceLayout(id: string): ResourceLayout {
+  return options.resources?.[id] ?? {};
+}
+
 export interface AppUIOptions {
+  resources?: Record<string, ResourceLayout>;
   locale?: "en" | "zh-CN";
   /** Read-only timestamps use this zone; datetime-local inputs use the browser zone. */
   timeZone?: string;

@@ -61,6 +61,9 @@ AppStruct 内置**零外部依赖的 stdio MCP Server**（`appstruct mcp`），�
   - 仓库内置规则与技能：[`.cursor/rules/appstruct.mdc`](.cursor/rules/appstruct.mdc)、[`.claude/skills/appstruct/SKILL.md`](.claude/skills/appstruct/SKILL.md)，以及每个生成项目自带的 `AGENTS.md`。
 
 **暴露的 MCP 工具：**
+
+- `appstruct_plan` — 在候选项目运行 `appstruct plan --baseline ../baseline --format json`，基线为独立项目目录。用 `--expect <plan_id>` 复核两份 Spec，变化时返回 `stale_plan`。角色增减只比较单角色下可确定的声明；所有者、复合策略、手写逻辑仍须运行验证。不会写文件或连接数据库。
+- `appstruct_context` — 对应 `appstruct context Ticket.close`，按 `Ticket`、`Ticket.subject`、`commands.EscalateTicket`、`queries.<名称>`、`pages.<名称>` 定位声明和依赖。`runtime_policy: not_evaluated` 表示未执行自定义授权。
 - `appstruct_schema` — 获取 Draft 2020-12 App Spec JSON Schema（支持按 `section` 过滤）
 - `appstruct_check` — 校验 Spec、IR 与用户扩展符号，返回结构化诊断信息
 - `appstruct_access_preview` — 预演指定角色/主体下的 CRUD、字段级、Owner 与租户权限矩阵
@@ -162,6 +165,8 @@ appstruct doctor [--format json]                      # 本地环境与数据库
 appstruct auth bootstrap-admin --email <address>      # 初始化首个管理员
 appstruct preset show [--expanded]                    # 查看锁定预设配置
 ```
+
+并行开发时，每个工作目录分别运行 `bash scripts/agent-workspace.sh 项目路径 appstruct dev --no-open`。需要本机 PostgreSQL 工具、Node 和 OpenSSL。脚本在随机本地端口启动独立空库并分配 API、Web 端口；可将 `appstruct dev` 换成自己的迁移、合成数据及场景脚本。命令退出后清理本次数据库，项目生成目录仍属于当前工作目录。合并候选版本后，针对同一基线重新运行 `appstruct plan --baseline 路径` 和场景测试。计划指纹包含声明、手写扩展、迁移与项目测试。
 
 ---
 
