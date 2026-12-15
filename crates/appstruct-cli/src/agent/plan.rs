@@ -263,6 +263,8 @@ pub(crate) fn run(project: &Path, baseline: &Path, expected: Option<&str>) -> Re
         return Err(json!({"error":"stale_plan"}));
     }
     result["plan_id"] = json!(digest);
+    result["source_id"] = json!(initial[1]);
+    result["baseline_id"] = json!(initial[0]);
     Ok(result)
 }
 

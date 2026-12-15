@@ -1,4 +1,5 @@
 mod manifest;
+mod review;
 
 use clap::{Subcommand, ValueEnum};
 pub(crate) use manifest::write_manifest;
@@ -23,6 +24,9 @@ pub(crate) enum DeployPlatform {
 pub(crate) enum DeployCommand {
     /// Verify that release artifacts still match the immutable build manifest.
     Verify,
+    Review(review::Candidate),
+    Approve(review::Approval),
+    Record(review::Record),
     /// Generate or verify secret-free deployment configuration for a target platform.
     Config {
         #[arg(long, value_enum)]
@@ -41,6 +45,9 @@ pub(crate) enum DeployCommand {
 
 pub(crate) fn run(project: &Path, command: &DeployCommand) -> ExitCode {
     match command {
+        DeployCommand::Review(candidate) => review::run(review::inspect(project, candidate)),
+        DeployCommand::Approve(approval) => review::run(review::approve(project, approval)),
+        DeployCommand::Record(record) => review::run(review::record(project, record)),
         DeployCommand::Verify => match verify_manifest(project) {
             Ok(manifest) => {
                 if crate::report::is_json() {
@@ -48,6 +55,8 @@ pub(crate) fn run(project: &Path, command: &DeployCommand) -> ExitCode {
                         "command": "deploy verify",
                         "manifest": MANIFEST_PATH,
                         "appstruct_version": manifest.appstruct_version,
+                        "source_id": manifest.source_id,
+                        "build_id": review::digest(&manifest),
                         "file_count": manifest.files.len(),
                     }));
                 } else {
@@ -260,8 +269,6 @@ fn render_platform_config(platform: DeployPlatform, ir: &appstruct_ir::AppIr) ->
                 "app = {:?}\n\n",
                 "[build]\n",
                 "  dockerfile = \"../Dockerfile\"\n\n",
-                "[deploy]\n",
-                "  release_command = \"/usr/local/bin/appstruct --project /app migrate apply\"\n\n",
                 "[env]\n",
                 "  APPSTRUCT_BIND = \"0.0.0.0:3000\"\n",
                 "  APPSTRUCT_ENV = \"production\"\n\n",
@@ -289,7 +296,6 @@ fn render_platform_config(platform: DeployPlatform, ir: &appstruct_ir::AppIr) ->
                     "dockerfilePath": "Dockerfile"
                 },
                 "deploy": {
-                    "preDeployCommand": ["/usr/local/bin/appstruct", "--project", "/app", "migrate", "apply"],
                     "healthcheckPath": "/health/ready",
                     "healthcheckTimeout": 30,
                     "restartPolicyType": "ON_FAILURE",

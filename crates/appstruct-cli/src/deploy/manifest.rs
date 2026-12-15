@@ -7,7 +7,7 @@ use std::{
 };
 
 pub(super) const MANIFEST_PATH: &str = ".appstruct/release-manifest.json";
-const MANIFEST_VERSION: u32 = 1;
+const MANIFEST_VERSION: u32 = 2;
 const REQUIRED_FILES: &[&str] = &["appstruct.lock", "generated/.appstruct-manifest.json"];
 const OPTIONAL_FILES: &[&str] = &[".appstruct/schema.snapshot.json"];
 const ARTIFACT_TREES: &[&str] = &["generated/web/dist", "migrations"];
@@ -16,6 +16,7 @@ const ARTIFACT_TREES: &[&str] = &["generated/web/dist", "migrations"];
 pub(super) struct ReleaseManifest {
     pub(super) schema_version: u32,
     pub(super) appstruct_version: String,
+    pub(super) source_id: String,
     pub(super) backend: String,
     pub(super) files: Vec<ReleaseFile>,
 }
@@ -27,7 +28,11 @@ pub(super) struct ReleaseFile {
     pub(super) size: u64,
 }
 
-pub(crate) fn write_manifest(project: &Path, backend: &Path) -> io::Result<PathBuf> {
+pub(crate) fn write_manifest(
+    project: &Path,
+    backend: &Path,
+    source_id: &str,
+) -> io::Result<PathBuf> {
     let backend_path = portable_path(backend)?;
     let mut paths = vec![
         PathBuf::from("appstruct.lock"),
@@ -48,7 +53,11 @@ pub(crate) fn write_manifest(project: &Path, backend: &Path) -> io::Result<PathB
         .into_iter()
         .map(|relative| release_file(project, &relative))
         .collect::<io::Result<Vec<_>>>()?;
+    if crate::agent::plan::source_id(project).as_deref() != Ok(source_id) {
+        return Err(invalid("project changed during build"));
+    }
     let manifest = ReleaseManifest {
+        source_id: source_id.to_owned(),
         schema_version: MANIFEST_VERSION,
         appstruct_version: env!("CARGO_PKG_VERSION").to_owned(),
         backend: backend_path,
