@@ -279,7 +279,10 @@ fn database_pull_preflight_allows_omitted_tables_when_allow_unmanaged_tables_is_
     client
         .batch_execute(&format!(
             "CREATE SCHEMA {schema};
-             CREATE TABLE {schema}.\"_appstruct_import_batches\" (scope text PRIMARY KEY, request_digest text NOT NULL, result jsonb, created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP);
+             CREATE TABLE {schema}.\"_appstruct_import_batches\" (
+               scope text PRIMARY KEY, actor_id uuid, tenant_id uuid, resource text NOT NULL,
+               operation text NOT NULL, batch_id uuid NOT NULL, request_digest text NOT NULL,
+               result jsonb, created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP);
              CREATE TABLE {schema}.notes (id uuid PRIMARY KEY, title text NOT NULL, revision bigint NOT NULL DEFAULT 1);
              CREATE TABLE {schema}.legacy_audit (tenant_id uuid NOT NULL, seq bigint NOT NULL, PRIMARY KEY (tenant_id, seq));"
         ))
