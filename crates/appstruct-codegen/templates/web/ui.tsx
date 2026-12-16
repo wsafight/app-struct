@@ -47,13 +47,21 @@ export interface ResourceLayout {
   columns?: string[];
   sort?: string;
   groups?: Record<string, string[]>;
+  values?: Record<string, Record<string, string>>;
 }
 
 export function resourceLayout(id: string): ResourceLayout {
   return options.resources?.[id] ?? {};
 }
 
-export interface AppUIOptions {
+export interface Appearance {
+  colorScheme: "light" | "dark" | "system";
+  palette: "emerald" | "ocean" | "plum";
+  density: "comfortable" | "compact";
+}
+
+export interface AppUIOptions extends Partial<Appearance> {
+  dashboardList?: { resource: string; title?: string };
   resources?: Record<string, ResourceLayout>;
   locale?: "en" | "zh-CN";
   /** Read-only timestamps use this zone; datetime-local inputs use the browser zone. */
@@ -62,12 +70,53 @@ export interface AppUIOptions {
   fieldLabels?: Record<string, Record<string, string>>;
   title?: string;
   logo?: { src: string; alt?: string };
-  colorScheme?: "light" | "dark" | "system";
   colors?: Partial<Record<ThemeColor, string>>;
   messages?: Partial<Record<UIMessage, string>>;
 }
 
 let options: AppUIOptions = {};
+export function dashboardList() {
+  return options.dashboardList;
+}
+
+export function valueLabel(resource: string, field: string, value: string) {
+  const label = resourceLayout(resource).values?.[field]?.[value];
+  return typeof label === "string" ? label : value;
+}
+
+export function valueColor(value: string): string | undefined {
+  if (["open", "pending", "high"].includes(value)) return "#d68b1e";
+  if (["in_progress", "normal", "qualified"].includes(value)) return "#4384d1";
+  if (["true", "active", "resolved", "won", "completed"].includes(value))
+    return "#17966a";
+  if (["failed", "lost", "urgent", "escalated"].includes(value))
+    return "#df5444";
+  if (["awaiting_approval", "proposal"].includes(value)) return "#9762cf";
+  if (["low", "closed", "false"].includes(value)) return "#8e9baa";
+}
+
+export function ValuePill({
+  resource,
+  field,
+  value,
+}: {
+  resource: string;
+  field: string;
+  value: unknown;
+}) {
+  const label =
+    typeof value === "boolean"
+      ? value
+        ? t("Yes")
+        : t("No")
+      : valueLabel(resource, field, String(value));
+  return (
+    <span className="value-pill" data-value={String(value)}>
+      <span style={{ backgroundColor: valueColor(String(value)) }} />
+      {label}
+    </span>
+  );
+}
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 let removeThemeListener: (() => void) | undefined;
@@ -81,8 +130,6 @@ export function configureUI(next: AppUIOptions) {
   dateFormatters.clear();
   numberFormatters.clear();
   document.documentElement.lang = uiLocale();
-  removeThemeListener?.();
-  removeThemeListener = undefined;
   const root = document.documentElement;
   for (const name of appliedColors)
     root.style.removeProperty(`--color-${name}`);
@@ -91,6 +138,60 @@ export function configureUI(next: AppUIOptions) {
     root.style.setProperty(`--color-${name}`, next.colors![name]!);
   }
   if (next.title) document.title = next.title;
+  applyAppearance(readAppearance());
+}
+
+const preferenceKey = "appstruct:appearance:v1";
+
+function defaultAppearance(): Appearance {
+  return {
+    colorScheme: options.colorScheme ?? "light",
+    palette: options.palette ?? "emerald",
+    density: options.density ?? "comfortable",
+  };
+}
+
+export function readAppearance(): Appearance {
+  try {
+    const saved = JSON.parse(
+      window.localStorage.getItem(preferenceKey) ?? "null",
+    );
+    if (
+      saved &&
+      ["light", "dark", "system"].includes(saved.colorScheme) &&
+      ["emerald", "ocean", "plum"].includes(saved.palette) &&
+      ["comfortable", "compact"].includes(saved.density)
+    ) {
+      return {
+        colorScheme: saved.colorScheme,
+        palette: saved.palette,
+        density: saved.density,
+      };
+    }
+  } catch {
+    return defaultAppearance();
+  }
+  return defaultAppearance();
+}
+
+export function saveAppearance(next?: Appearance) {
+  const current = next ?? defaultAppearance();
+  applyAppearance(current);
+  try {
+    if (next) window.localStorage.setItem(preferenceKey, JSON.stringify(next));
+    else window.localStorage.removeItem(preferenceKey);
+  } catch {
+    return current;
+  }
+  return current;
+}
+
+function applyAppearance(next: Appearance) {
+  const root = document.documentElement;
+  root.dataset.palette = next.palette;
+  root.dataset.density = next.density;
+  removeThemeListener?.();
+  removeThemeListener = undefined;
   if (next.colorScheme === "system" && window.matchMedia) {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const update = () => {
@@ -103,6 +204,8 @@ export function configureUI(next: AppUIOptions) {
     root.dataset.theme = next.colorScheme === "dark" ? "dark" : "light";
   }
 }
+
+if (typeof document !== "undefined") applyAppearance(readAppearance());
 
 export function uiText(
   key: UIMessage,

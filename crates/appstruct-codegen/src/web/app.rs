@@ -21,7 +21,7 @@ pub(super) fn source(ir: &AppIr) -> String {
             .replace(
                 "__REACT_IMPORT__",
                 if dashboard {
-                    "import { lazy, useState } from \"react\";"
+                    "import { useState } from \"react\";\nimport { lazyRouteComponent as lazy } from \"@tanstack/react-router\";"
                 } else {
                     "import { useState } from \"react\";"
                 },
@@ -79,7 +79,7 @@ pub(super) fn source(ir: &AppIr) -> String {
         .replace("__PRODUCT_ROUTES__", &format!("{}\n{}", if ir.tenant.enabled { "{ path: \"/team\", component: TeamPage },\n{ path: \"/credits\", component: CreditsPage }," } else { "" }, "{ path: \"/results\", component: TaskCenterPage },"))
         .replace(
             "__REACT_IMPORT__",
-            "import { lazy, useState } from \"react\";",
+            "import { useState } from \"react\";\nimport { lazyRouteComponent as lazy } from \"@tanstack/react-router\";",
         )
         .replace(
             "__RESOURCE_IMPORT__",

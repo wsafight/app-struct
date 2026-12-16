@@ -28,17 +28,17 @@ dashboard:
       entity: Ticket
       chart: urgent_open
       filters: { priority: urgent, status: open }
-      span: 12
+      span: 3
     - id: pipeline_by_stage
       title: "Deals by Stage"
       entity: Deal
       chart: deals_by_stage
-      span: 6
+      span: 5
     - id: tickets_by_priority
       title: "Tickets by Priority"
       entity: Ticket
       chart: tickets_by_priority
-      span: 6
+      span: 4
 
 includes:
   - spec/identity.yaml

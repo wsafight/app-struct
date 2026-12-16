@@ -1,4 +1,4 @@
-import { formatNumber, t } from "../ui";
+import { formatNumber, t, valueLabel } from "../ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
@@ -87,6 +87,7 @@ export function ResourceFilters({
       })}
       {fields.map((field) => (
         <FilterControl
+          resource={resource}
           key={field.name}
           field={field}
           resources={resources}
@@ -239,6 +240,7 @@ function facetExpression(raw: string | null): FilterExpression | undefined {
 
 function FilterControl({
   field,
+  resource,
   resources,
   searchParams,
   updateParam,
@@ -307,7 +309,7 @@ function FilterControl({
                 ? value === "true"
                   ? t("Yes")
                   : t("No")
-                : value}
+                : valueLabel(resource?.id ?? "", field.name, value)}
             </option>
           ))}
         </select>

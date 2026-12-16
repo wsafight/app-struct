@@ -12,6 +12,9 @@ import {
 import {
   AppBrand,
   configureUI,
+  readAppearance,
+  saveAppearance,
+  valueLabel,
   uiText,
   t,
   formatDate,
@@ -27,7 +30,36 @@ import {
 
 afterEach(() => {
   cleanup();
+  saveAppearance();
   configureUI({});
+});
+
+test("appearance preferences survive startup and reset to the app's defaults", () => {
+  const preferences = {
+    colorScheme: "dark",
+    density: "compact",
+    palette: "plum",
+  } as const;
+  saveAppearance(preferences);
+  configureUI({ palette: "ocean", colors: { accent: "#223344" } });
+  expect(readAppearance()).toEqual(preferences);
+  const root = document.documentElement;
+  expect(root.dataset.theme).toBe("dark");
+  expect(root.dataset.density).toBe("compact");
+  expect(root.style.getPropertyValue("--color-accent")).toBe("#223344");
+  saveAppearance();
+  expect(root.dataset.palette).toBe("ocean");
+  expect(root.dataset.theme).toBe("light");
+  expect(root.dataset.density).toBe("comfortable");
+});
+
+test("value labels are scoped to the resource and field", () => {
+  configureUI({
+    resources: { Ticket: { values: { status: { open: "待处理" } } } },
+  });
+  expect(valueLabel("Ticket", "status", "open")).toBe("待处理");
+  expect(valueLabel("Ticket", "state", "open")).toBe("open");
+  expect(valueLabel("Order", "status", "open")).toBe("open");
 });
 
 test("user branding and messages replace defaults without changing resource labels", () => {

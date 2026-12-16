@@ -336,7 +336,7 @@ fn m4_auth_and_owner_scope_generate_a_compilable_backend() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/m0-project");
     let ir = compile_project(&fixture).unwrap();
     let artifacts = plan(&ir).unwrap();
-    assert_eq!(artifacts.len(), 145);
+    assert_eq!(artifacts.len(), 146);
     let temporary = tempfile::tempdir().unwrap();
     write_artifacts(temporary.path(), &artifacts);
 
@@ -405,7 +405,7 @@ fn m4_auth_and_owner_scope_generate_a_compilable_backend() {
     );
     assert!(artifact_text(&artifacts, "web/src/styles.css").contains(".sidebar-account"));
     let public_auth_pages = artifact_text(&artifacts, "web/src/auth/PublicAuthPages.tsx");
-    assert!(public_auth_pages.contains("auth-brand\">Project Hub"));
+    assert!(public_auth_pages.contains("<AppBrand fallbackTitle=\"Project Hub\" />"));
     assert!(!public_auth_pages.contains("if (auth.user) return <Navigate"));
     assert!(public_auth_pages.contains("if (!auth.user || submitting)"));
     assert!(public_auth_pages.contains("if (redirecting.current) return;"));
@@ -759,7 +759,11 @@ fn assert_m4_openapi_contract(artifacts: &[Artifact]) {
 
 #[allow(clippy::too_many_lines)]
 fn assert_m2_contract(artifacts: &[Artifact]) {
-    assert_eq!(artifacts.len(), 114);
+    assert_eq!(artifacts.len(), 115);
+    assert!(
+        artifact_text(artifacts, "web/src/components/AppearanceSettings.tsx")
+            .contains("saveAppearance")
+    );
     assert!(
         artifact_text(artifacts, "backend/Cargo.toml")
             .contains("appstruct-runtime = { path = \"runtime\" }")

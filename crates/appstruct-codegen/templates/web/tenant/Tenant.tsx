@@ -1,4 +1,4 @@
-import { formatDate } from "../ui";
+import { AppBrand, formatDate } from "../ui";
 import { t } from "../ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, MailPlus, Plus, Trash2, Users } from "lucide-react";
@@ -231,6 +231,7 @@ export function TenantSwitcher() {
         <Building2 size={16} aria-hidden />
         <select
           aria-label={t("Current organization")}
+          title={tenant.current?.name}
           value={tenant.current?.id ?? ""}
           onChange={(event) => tenant.select(event.target.value)}
         >
@@ -452,7 +453,7 @@ export function InvitationAcceptPage() {
   return (
     <main className="auth-page">
       <div className="auth-panel">
-        <div className="auth-brand">__APP_TITLE__</div>
+        <div className="auth-brand"><AppBrand fallbackTitle="__APP_TITLE__" /></div>
         <h1>
           {status === "loading"
             ? t("Accepting invitation")
@@ -506,7 +507,7 @@ function TenantOnboarding() {
   return (
     <main className="auth-page">
       <div className="auth-panel">
-        <div className="auth-brand">__APP_TITLE__</div>
+        <div className="auth-brand"><AppBrand fallbackTitle="__APP_TITLE__" /></div>
         <h1>{t("Create organization")}</h1>
         {error && (
           <div className="alert" role="alert">

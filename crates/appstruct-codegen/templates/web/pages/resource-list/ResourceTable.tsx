@@ -1,4 +1,10 @@
-import { formatDate, formatDateTime, formatNumber, t } from "../../ui";
+import {
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  t,
+  ValuePill,
+} from "../../ui";
 import {
   createColumnHelper,
   rowSelectionFeature,
@@ -140,30 +146,20 @@ export function ResourceTable({
               actor,
               record,
             );
+          const content = (
+            <FieldValue resource={resource} record={record} field={field} />
+          );
           return editable ? (
             <InlineEditor
+              resourceId={resource.id}
               record={record}
               field={field}
               onSave={(value) => updateField(record, field, value)}
-            />
-          ) : (
-            <span
-              className={
-                field.semantic
-                  ? "semantic-value"
-                  : ["enum", "boolean"].includes(field.kind) &&
-                      record[field.name] != null
-                    ? "value-pill"
-                    : undefined
-              }
-              data-value={
-                field.kind === "boolean"
-                  ? String(record[field.name])
-                  : undefined
-              }
             >
-              {formatFieldValue(record, field)}
-            </span>
+              {content}
+            </InlineEditor>
+          ) : (
+            content
           );
         },
       }),
@@ -228,7 +224,7 @@ export function ResourceTable({
   });
 
   return (
-    <div className="table-frame">
+    <div className="table-frame record-table">
       <table aria-busy={fetching}>
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -287,6 +283,14 @@ export function ResourceTable({
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
+                    data-label={
+                      visibleFields.find(
+                        (field) => field.name === cell.column.id,
+                      )?.label
+                    }
+                    data-display={
+                      resource.displayField === cell.column.id || undefined
+                    }
                     className={
                       cell.column.id === "selection"
                         ? "selection-cell"
@@ -318,6 +322,32 @@ function SelectionCheckbox({
 }
 
 export { formatValue } from "../../field-values";
+
+export function FieldValue({
+  resource,
+  record,
+  field,
+}: {
+  resource: ResourceDefinition;
+  record: ResourceRecord;
+  field: FieldDefinition;
+}) {
+  const value = record[field.name];
+  if (
+    value != null &&
+    value !== "" &&
+    ["enum", "boolean"].includes(field.kind)
+  ) {
+    return (
+      <ValuePill resource={resource.id} field={field.name} value={value} />
+    );
+  }
+  return (
+    <span className={field.semantic ? "semantic-value" : undefined}>
+      {formatFieldValue(record, field)}
+    </span>
+  );
+}
 
 export function formatFieldValue(
   record: ResourceRecord,

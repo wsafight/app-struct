@@ -1,6 +1,7 @@
 import { formatNumber, t } from "../ui";
 import type { RowSelectionState } from "@tanstack/react-table";
 import {
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -8,6 +9,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -70,6 +72,7 @@ export function ResourceList({
     updateParam,
   } = url;
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
+  const [panel, setPanel] = useState<"filters" | "views" | null>(null);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [actionError, setActionError] = useState("");
   const [confirmation, setConfirmation] = useState<{
@@ -79,17 +82,27 @@ export function ResourceList({
   } | null>(null);
   const listFields = useMemo(
     () =>
-      resource.fields.filter(
-        (field) =>
-          field.kind !== "json" &&
-          canAccessRule(field.readAccess ?? { mode: "public" }, actor),
-      ).sort((left, right) =>
-        Number(right.name === resource.displayField) - Number(left.name === resource.displayField),
-      ),
+      resource.fields
+        .filter(
+          (field) =>
+            field.kind !== "json" &&
+            canAccessRule(field.readAccess ?? { mode: "public" }, actor),
+        )
+        .sort(
+          (left, right) =>
+            Number(right.name === resource.displayField) -
+            Number(left.name === resource.displayField),
+        ),
     [actor, resource],
   );
   const visibleFields = useMemo(
-    () => resolveVisibleFields(listFields, searchParams.get("columns") ?? resourceLayout(resource.id).columns?.join(",") ?? null),
+    () =>
+      resolveVisibleFields(
+        listFields,
+        searchParams.get("columns") ??
+          resourceLayout(resource.id).columns?.join(",") ??
+          null,
+      ),
     [listFields, searchParams, resource.id],
   );
   const listCacheKey = listQueryKey(searchParams);
@@ -223,10 +236,11 @@ export function ResourceList({
     (controller.error && controller.error !== controller.loadError
       ? errorMessage(controller.error)
       : "");
+  const filters = Array.from(searchParams.keys()).filter(
+    (key) => key === "where" || key.startsWith("filter["),
+  );
   const hasFilters =
-    Boolean(searchParams.get("q")?.trim()) ||
-    Boolean(searchParams.get("where")) ||
-    Array.from(searchParams.keys()).some((key) => key.startsWith("filter["));
+    Boolean(searchParams.get("q")?.trim()) || filters.length > 0;
   const emptyMessage = trashMode
     ? t("Trash is empty")
     : hasFilters
@@ -250,9 +264,7 @@ export function ResourceList({
           <h1>
             {trashMode ? t("{0} trash", { 0: resource.label }) : resource.label}
           </h1>
-          <p>
-            {counted && t("{0} records", { 0: formatNumber(total) })}
-          </p>
+          <p>{counted && t("{0} records", { 0: formatNumber(total) })}</p>
         </div>
         <div className="toolbar">
           {resource.softDelete && (
@@ -328,10 +340,64 @@ export function ResourceList({
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   aria-label={t("Search")}
-                  placeholder={t("Search")}
+                  placeholder={t("Search {0}", { 0: resource.label })}
                 />
               </form>
             )}
+            <button
+              type="button"
+              className="secondary-button"
+              aria-expanded={panel === "filters"}
+              onClick={() => setPanel(panel === "filters" ? null : "filters")}
+            >
+              <SlidersHorizontal size={15} />
+              {t("Filters")}
+              {filters.length > 0 && (
+                <span className="count-badge">{filters.length}</span>
+              )}
+            </button>
+            {filters.length > 0 && (
+              <button
+                type="button"
+                className="icon-button"
+                title={t("Clear filters")}
+                aria-label={t("Clear filters")}
+                onClick={() =>
+                  url.updateParams(
+                    Object.fromEntries(filters.map((key) => [key, undefined])),
+                  )
+                }
+              >
+                <RotateCcw size={15} />
+              </button>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          className="secondary-button"
+          aria-expanded={panel === "views"}
+          onClick={() => setPanel(panel === "views" ? null : "views")}
+        >
+          <Bookmark size={15} />
+          {t("Saved views")}
+        </button>
+        <ViewOptions
+          fields={listFields}
+          visibleFieldNames={visibleFields.map((field) => field.name)}
+          pageSize={pageSize}
+          onColumnsChange={changeColumns}
+          onPageSizeChange={(value) => updateParam("page_size", String(value))}
+        />
+        {panel === "views" && (
+          <SavedViews
+            resourceId={resource.id}
+            actorId={actor?.id}
+            onError={setActionError}
+          />
+        )}
+        {!trashMode && panel === "filters" && (
+          <div className="filter-panel">
             <ResourceFilters
               resource={resource}
               fields={filterFields}
@@ -342,18 +408,6 @@ export function ResourceList({
             />
           </div>
         )}
-        <SavedViews
-          resourceId={resource.id}
-          actorId={actor?.id}
-          onError={setActionError}
-        />
-        <ViewOptions
-          fields={listFields}
-          visibleFieldNames={visibleFields.map((field) => field.name)}
-          pageSize={pageSize}
-          onColumnsChange={changeColumns}
-          onPageSizeChange={(value) => updateParam("page_size", String(value))}
-        />
       </section>
       {!trashMode && (
         <ResourceInsights
@@ -387,7 +441,11 @@ export function ResourceList({
         </div>
       )}
       <ResourceTable
-          detailSearch={new URLSearchParams(Array.from(searchParams).filter(([key]) => key.startsWith("filter[related."))).toString()}
+        detailSearch={new URLSearchParams(
+          Array.from(searchParams).filter(([key]) =>
+            key.startsWith("filter[related."),
+          ),
+        ).toString()}
         resources={resources}
         resource={resource}
         actor={actor}
@@ -407,21 +465,46 @@ export function ResourceList({
         remove={remove}
         restore={restoreOne}
       />
-      {counted && <div className="pagination">
-        <span>{t("Page {0} of {1}", { "0": page, "1": pages })}</span>
-        <div>
-          <button className="icon-button" disabled={page <= 1} onClick={() => updateParam("page", String(page - 1))} aria-label={t("Previous page")}>
-            <ChevronLeft size={17} />
-          </button>
-          <input key={page} type="number" aria-label={t("Go to page")} min={1} max={pages} defaultValue={page} disabled={!total}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && event.currentTarget.checkValidity() && event.currentTarget.value) updateParam("page", event.currentTarget.value);
-            }} />
-          <button className="icon-button" disabled={page >= pages} onClick={() => updateParam("page", String(page + 1))} aria-label={t("Next page")}>
-            <ChevronRight size={17} />
-          </button>
+      {counted && (
+        <div className="pagination">
+          <span>{t("Page {0} of {1}", { "0": page, "1": pages })}</span>
+          <div>
+            <button
+              className="icon-button"
+              disabled={page <= 1}
+              onClick={() => updateParam("page", String(page - 1))}
+              aria-label={t("Previous page")}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <input
+              key={page}
+              type="number"
+              aria-label={t("Go to page")}
+              min={1}
+              max={pages}
+              defaultValue={page}
+              disabled={!total}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  event.currentTarget.checkValidity() &&
+                  event.currentTarget.value
+                )
+                  updateParam("page", event.currentTarget.value);
+              }}
+            />
+            <button
+              className="icon-button"
+              disabled={page >= pages}
+              onClick={() => updateParam("page", String(page + 1))}
+              aria-label={t("Next page")}
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
         </div>
-      </div>}
+      )}
       <ConfirmDialog
         open={confirmation !== null}
         title={confirmation?.title ?? "Confirm action"}

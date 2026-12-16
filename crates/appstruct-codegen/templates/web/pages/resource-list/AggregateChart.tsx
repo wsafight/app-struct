@@ -1,10 +1,9 @@
-import { formatNumber, t } from "../../ui";
+import { formatNumber, t, valueColor, valueLabel } from "../../ui";
 import {
   Bar,
   BarChart,
   Cell,
   CartesianGrid,
-  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -44,19 +43,31 @@ const tooltipStyle = {
  */
 export function AggregateChart({
   type,
-  rows,
+  rows: rawRows,
+  resourceId,
+  groupBy,
   metricLabel,
   groupLabel,
   onSelect,
+  compact = false,
 }: {
   type: ChartType;
   rows: ChartRow[];
+  resourceId: string;
+  groupBy: string;
   metricLabel: string;
   groupLabel: string;
   onSelect?(index: number): void;
+  compact?: boolean;
 }) {
-  const height =
-    type === "horizontal_bar"
+  const rows = rawRows.map((row, index) => ({
+    dimension: valueLabel(resourceId, groupBy, row.dimension),
+    value: row.value,
+    color: valueColor(row.dimension) ?? chartColors[index % chartColors.length],
+  }));
+  const height = compact
+    ? 148
+    : type === "horizontal_bar"
       ? Math.min(420, Math.max(220, rows.length * 38))
       : 300;
   const label = t("{0} by {1}", { 0: metricLabel, 1: groupLabel });
@@ -64,27 +75,23 @@ export function AggregateChart({
     return (
       <div
         className="insights-chart insights-chart-donut"
-        style={{ height }}
-        role="img"
+        role="group"
         aria-label={label}
       >
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height={height}>
           <PieChart accessibilityLayer>
             <Pie
               data={rows}
               dataKey="value"
               nameKey="dimension"
-              innerRadius="46%"
-              outerRadius="76%"
+              innerRadius="60%"
+              outerRadius="87%"
               paddingAngle={1}
               isAnimationActive={false}
               onClick={(_, index) => onSelect?.(index)}
             >
               {rows.map((row, index) => (
-                <Cell
-                  key={`${row.dimension}-${index}`}
-                  fill={chartColors[index % chartColors.length]}
-                />
+                <Cell key={`${row.dimension}-${index}`} fill={row.color} />
               ))}
             </Pie>
             <Tooltip
@@ -95,13 +102,23 @@ export function AggregateChart({
                   : String(value ?? "")
               }
             />
-            <Legend
-              iconType="circle"
-              iconSize={8}
-              wrapperStyle={{ fontSize: 12, paddingTop: 12 }}
-            />
           </PieChart>
         </ResponsiveContainer>
+        <div className="chart-legend" style={{ maxHeight: height }}>
+          {rows.map((row, index) => (
+            <button
+              type="button"
+              className="legend-entry"
+              key={`${row.dimension}-${index}`}
+              disabled={!onSelect}
+              onClick={() => onSelect?.(index)}
+            >
+              <span style={{ background: row.color }} />
+              <span>{row.dimension}</span>
+              <b>{formatNumber(row.value)}</b>
+            </button>
+          ))}
+        </div>
       </div>
     );
   }
@@ -117,7 +134,7 @@ export function AggregateChart({
         <BarChart
           data={rows}
           layout={horizontal ? "vertical" : "horizontal"}
-          margin={{ top: 4, right: 20, bottom: 4, left: 12 }}
+          margin={{ top: 6, right: 10, bottom: 0, left: 0 }}
           accessibilityLayer
         >
           <CartesianGrid
@@ -154,6 +171,7 @@ export function AggregateChart({
               />
               <YAxis
                 type="number"
+                width={36}
                 tickFormatter={(value: number) => formatNumber(value)}
                 axisLine={false}
                 tickLine={false}
@@ -171,6 +189,7 @@ export function AggregateChart({
             cursor={{ fill: "var(--color-surface-soft)" }}
           />
           <Bar
+            maxBarSize={36}
             dataKey="value"
             name={metricLabel}
             fill="var(--color-accent)"
