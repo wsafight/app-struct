@@ -165,10 +165,6 @@ fn framework_files(ir: &AppIr) -> Vec<(&'static str, String)> {
             "web/src/components/AppearanceSettings.tsx",
             include_str!("../templates/web/AppearanceSettings.tsx").to_owned(),
         ),
-        (
-            "web/src/pages/ResourceList.tsx",
-            include_str!("../templates/web/ResourceList.tsx").to_owned(),
-        ),
     ]
 }
 
@@ -179,6 +175,10 @@ fn page_files(ir: &AppIr) -> Vec<(&'static str, String)> {
         include_str!("../templates/web/realtime/useRealtimeResourceDisabled.ts")
     };
     vec![
+        (
+            "web/src/pages/ResourceList.tsx",
+            include_str!("../templates/web/ResourceList.tsx").to_owned(),
+        ),
         (
             "web/src/pages/ResourceFilters.tsx",
             include_str!("../templates/web/ResourceFilters.tsx").to_owned(),
