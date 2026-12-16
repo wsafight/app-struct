@@ -11,6 +11,8 @@ configureUI({
   title: "订单工作台",
   logo: { src: "https://assets.example.com/logo.svg", alt: "公司" },
   colorScheme: "system",
+  palette: "emerald",
+  density: "comfortable",
   colors: { accent: "#047857", "accent-hover": "#065f46" },
   messages: {
     workspace: "工作区",
@@ -24,6 +26,23 @@ configureUI({
 ```
 
 `colorScheme` 支持 `light`、`dark` 和跟随操作系统的 `system`。`colors` 使用类型化的 CSS 色彩变量名；覆盖值同时适用于明暗主题。Logo URL 必须是浏览器可访问的应用资产地址。需要打包本地图片时，可在 setup 中导入图片并将导入结果传给 `src`。
+
+工作区右上角的「外观」会在当前站点的浏览器本地存储中记住显示模式、主题色（`emerald`、`ocean`、`plum`）和表格密度（`comfortable`、`compact`）。点击「恢复默认」即可清除偏好。应用显式指定的 `colors` 优先于主题色。
+
+启用仪表盘的项目可以在图表下方展示最多 8 条记录。列表沿用资源的列配置、排序与读取权限，并提供完整列表入口。要显示最新记录，可按创建时间降序排列。`values` 只改变显示名称，不改变接口值。
+
+```ts
+configureUI({
+  dashboardList: { resource: "app::Ticket", title: "最近工单" },
+  resources: {
+    "app::Ticket": {
+      columns: ["subject", "status", "created_at"],
+      sort: "-created_at",
+      values: { status: { in_progress: "处理中" } },
+    },
+  },
+});
+```
 
 `locale` 支持 `en`（默认）和 `zh-CN`。标准列表、表单、认证、校验、CSV、编辑冲突及管理模块提供中文文案。`messages` 的类型化键覆盖常用文案，`translations` 可按标准英文源文案覆盖其他文本；缺项回退到内置语言，再回退英文。文案按普通文本呈现。此配置在启动时生效，尚无运行时语言切换。
 

@@ -19,7 +19,7 @@ import {
   triggerDownload,
   useResourceActor,
 } from "../resource";
-import { formatFieldValue } from "./ResourceList";
+import { FieldValue } from "./resource-list/ResourceTable";
 import { WorkflowActions } from "./WorkflowActions";
 __DETAIL_IMPORTS__;
 
@@ -121,7 +121,7 @@ export function ResourceDetail({
           <h1>{record ? recordLabel(resource, record) : resource.label}</h1>
         </div>
         <div className="detail-actions">
-          {id && record && <WorkflowActions id={id} resource={resource} />}
+          {id && record && <WorkflowActions id={id} resource={resource} subject={recordLabel(resource, record)} />}
           {id && controller.canUpdate && (
             <Link
               className="primary-button"
@@ -192,7 +192,7 @@ export function ResourceDetail({
                         </button>
                       </span>
                     ) : (
-                      formatFieldValue(record, field)
+                      <FieldValue resource={resource} record={record} field={field} />
                     )}
                   </dd>
                 </div>

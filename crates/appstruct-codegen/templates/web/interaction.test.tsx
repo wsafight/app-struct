@@ -1,10 +1,31 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, rs } from "@rstest/core";
+import { lazy } from "react";
 import { AsyncState } from "./components/AsyncState";
 import { ConfirmDialog } from "./components/Dialog";
+import { createRuntimeRouter, Outlet, RuntimeRouter } from "./navigation";
 
 afterEach(cleanup);
+
+it("keeps workspace navigation visible while a child page loads", async () => {
+  const SlowPage = lazy(() => new Promise<never>(() => {}));
+  const router = createRuntimeRouter(Outlet, [
+    {
+      id: "workspace",
+      component: () => (
+        <div>
+          <nav>Workspace links</nav>
+          <Outlet />
+        </div>
+      ),
+      children: [{ path: "/", component: SlowPage }],
+    },
+  ]);
+  render(<RuntimeRouter router={router} />);
+  await screen.findByRole("status", { name: "Loading" });
+  expect(screen.getByRole("navigation").textContent).toBe("Workspace links");
+});
 
 describe("ConfirmDialog", () => {
   it("requires an explicit confirmation", async () => {

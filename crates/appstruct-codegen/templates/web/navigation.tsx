@@ -1,4 +1,4 @@
-import { t } from "./ui";
+import { LoadingState, t } from "./ui";
 import {
   Link as RouterLink,
   Navigate as RouterNavigate,
@@ -246,7 +246,22 @@ export function createRuntimeRouter(
   const routeTree = rootRoute.addChildren(
     routes.map((route) => createRuntimeRoute(rootRoute, route)),
   );
-  return createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
+  return createRouter({
+    routeTree,
+    defaultPreload: "intent",
+    defaultPendingComponent: RouteLoading,
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 0,
+    scrollRestoration: true,
+  });
+}
+
+function RouteLoading() {
+  return (
+    <main className="page" aria-busy="true">
+      <LoadingState />
+    </main>
+  );
 }
 
 function createRuntimeRoute(

@@ -1,4 +1,5 @@
 import { t } from "../ui";
+import { X } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -96,6 +97,15 @@ export function DialogFrame({
       <section className="dialog-panel">
         <h2 id={titleId}>{title}</h2>
         {children}
+        <button
+          className="icon-button dialog-close"
+          type="button"
+          title={t("Close")}
+          aria-label={t("Dismiss dialog")}
+          onClick={onCancel}
+        >
+          <X size={17} />
+        </button>
       </section>
     </dialog>
   );

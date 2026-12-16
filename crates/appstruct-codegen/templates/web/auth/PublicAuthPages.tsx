@@ -1,5 +1,5 @@
 import { errorMessage } from "../resource";
-import { t } from "../ui";
+import { AppBrand, t } from "../ui";
 import {
   type FormEvent,
   type ReactNode,
@@ -379,7 +379,7 @@ function AuthFrame({
   return (
     <main className="auth-page">
       <section className="auth-panel">
-        <div className="auth-brand">__APP_TITLE__</div>
+        <div className="auth-brand"><AppBrand fallbackTitle="__APP_TITLE__" /></div>
         <h1>{title}</h1>
         {children}
       </section>

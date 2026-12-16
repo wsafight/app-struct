@@ -1,6 +1,6 @@
-import { t } from "../ui";
+import { t, ValuePill } from "../ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { DialogFrame } from "../components/Dialog";
 import { inputType, toApiValue } from "../field-values";
@@ -17,9 +17,11 @@ type InputValue = string | boolean;
 export function WorkflowActions({
   resource,
   id,
+  subject,
 }: {
   resource: ResourceDefinition;
   id: string;
+  subject?: string;
 }) {
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<WorkflowTransitionDefinition | null>(
@@ -28,7 +30,10 @@ export function WorkflowActions({
   const [values, setValues] = useState<Record<string, InputValue>>({});
   const [inputError, setInputError] = useState<string | null>(null);
   const workflow = resource.workflow;
-  const capabilityKey = [...resourceQueryKeys.detail(resource.id, id), "workflow"] as const;
+  const capabilityKey = [
+    ...resourceQueryKeys.detail(resource.id, id),
+    "workflow",
+  ] as const;
   const capabilityQuery = useQuery({
     queryKey: capabilityKey,
     queryFn: ({ signal }) => resource.api.transitions!(id, { signal }),
@@ -51,10 +56,14 @@ export function WorkflowActions({
     onSuccess: async (next) => {
       setSelected(null);
       queryClient.setQueryData(resourceQueryKeys.detail(resource.id, id), next);
-      await queryClient.invalidateQueries({queryKey: resourceQueryKeys.all(resource.id)});
+      await queryClient.invalidateQueries({
+        queryKey: resourceQueryKeys.all(resource.id),
+      });
     },
     onError: async () => {
-      await queryClient.invalidateQueries({queryKey: resourceQueryKeys.detail(resource.id, id)});
+      await queryClient.invalidateQueries({
+        queryKey: resourceQueryKeys.detail(resource.id, id),
+      });
     },
   });
 
@@ -63,6 +72,7 @@ export function WorkflowActions({
   }
 
   function begin(transition: WorkflowTransitionDefinition) {
+    mutation.reset();
     if (!transition.input) {
       mutation.mutate({ transition, input: {} });
       return;
@@ -82,6 +92,7 @@ export function WorkflowActions({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!selected?.input) return;
+    setInputError(null);
     try {
       mutation.mutate({
         transition: selected,
@@ -103,21 +114,41 @@ export function WorkflowActions({
             disabled={mutation.isPending}
             onClick={() => begin(transition)}
           >
-            <Play size={15} /> {transition.label}
+            <ArrowRight size={15} /> {t(transition.label)}
           </button>
         ))}
       </div>
-      {(capabilityQuery.error || mutation.error) && (
+      {!selected && (capabilityQuery.error || mutation.error) && (
         <div className="workflow-error" role="alert">
           {errorMessage(mutation.error ?? capabilityQuery.error)}
         </div>
       )}
       <DialogFrame
         open={selected !== null}
-        title={selected?.label ?? "Workflow action"}
-        onCancel={() => setSelected(null)}
+        title={t(selected?.label ?? "Workflow action")}
+        onCancel={() => {
+          if (!mutation.isPending) setSelected(null);
+        }}
       >
         <form className="dialog-form workflow-input" onSubmit={submit}>
+          {selected && capabilityQuery.data && (
+            <div className="transition-summary">
+              <strong>{subject ?? id}</strong>
+              <div>
+                <ValuePill
+                  resource={resource.id}
+                  field={workflow.field}
+                  value={capabilityQuery.data.state}
+                />
+                <ArrowRight size={15} />
+                <ValuePill
+                  resource={resource.id}
+                  field={workflow.field}
+                  value={selected.to}
+                />
+              </div>
+            </div>
+          )}
           {selected?.input?.fields.map((field) => (
             <WorkflowField
               key={field.name}
@@ -128,9 +159,9 @@ export function WorkflowActions({
               }
             />
           ))}
-          {inputError && (
+          {(inputError || mutation.error) && (
             <div className="alert" role="alert">
-              {inputError}
+              {inputError ?? errorMessage(mutation.error)}
             </div>
           )}
           <div className="dialog-actions">
@@ -147,8 +178,10 @@ export function WorkflowActions({
               className="primary-button"
               disabled={mutation.isPending}
             >
-              <Play size={15} />
-              {mutation.isPending ? "Working..." : selected?.label}
+              <Check size={15} />
+              {mutation.isPending
+                ? t("Working...")
+                : t("Confirm {0}", { 0: t(selected?.label ?? "") })}
             </button>
           </div>
         </form>
@@ -174,14 +207,14 @@ function WorkflowField({
           checked={Boolean(value)}
           onChange={(event) => onChange(event.target.checked)}
         />
-        {field.label}
+        {t(field.label)}
       </label>
     );
   }
   if (field.kind === "enum") {
     return (
       <label>
-        {field.label}
+        {t(field.label)}
         <select
           required={field.required}
           value={String(value ?? "")}
@@ -197,10 +230,15 @@ function WorkflowField({
       </label>
     );
   }
-  if (field.kind === "text" || field.kind === "json") {
+  if (
+    field.kind === "text" ||
+    field.kind === "json" ||
+    (field.kind === "string" &&
+      /(?:^|_)(reason|description|notes?)$/.test(field.name))
+  ) {
     return (
       <label>
-        {field.label}
+        {t(field.label)}
         <textarea
           required={field.required}
           value={String(value ?? "")}
@@ -211,7 +249,7 @@ function WorkflowField({
   }
   return (
     <label>
-      {field.label}
+      {t(field.label)}
       <input
         required={field.required}
         type={inputType(field.kind)}

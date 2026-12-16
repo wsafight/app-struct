@@ -1,6 +1,6 @@
-import { t } from "../../ui";
+import { t, valueLabel } from "../../ui";
 import { Check, Pencil, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   inputType,
   toApiValue,
@@ -31,10 +31,14 @@ export function supportsInlineEdit(field: FieldDefinition): boolean {
 }
 
 export function InlineEditor({
+  resourceId,
+  children,
   record,
   field,
   onSave,
 }: {
+  resourceId: string;
+  children: ReactNode;
   record: ResourceRecord;
   field: FieldDefinition;
   onSave(value: unknown): Promise<boolean>;
@@ -64,19 +68,7 @@ export function InlineEditor({
   if (!editing) {
     return (
       <div className="inline-value">
-        <span
-          className={
-            ["enum", "boolean"].includes(field.kind) &&
-            record[field.name] != null
-              ? "value-pill"
-              : undefined
-          }
-          data-value={
-            field.kind === "boolean" ? String(record[field.name]) : undefined
-          }
-        >
-          {displayValue(record[field.name])}
-        </span>
+        {children}
         <button
           type="button"
           className="inline-edit-button"
@@ -120,7 +112,9 @@ export function InlineEditor({
         >
           {!field.required && <option value=""> {t("None")} </option>}
           {field.values?.map((option) => (
-            <option key={option}>{option}</option>
+            <option key={option} value={option}>
+              {valueLabel(resourceId, field.name, option)}
+            </option>
           ))}
         </select>
       ) : (
@@ -167,10 +161,4 @@ export function InlineEditor({
       </button>
     </div>
   );
-}
-
-function displayValue(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "-";
-  if (typeof value === "boolean") return value ? t("Yes") : t("No");
-  return String(value);
 }

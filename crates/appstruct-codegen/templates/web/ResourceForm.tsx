@@ -1,4 +1,4 @@
-import { formatNumber, inputTimeZone, t } from "../ui";
+import { formatNumber, inputTimeZone, t, valueLabel } from "../ui";
 import { uiText } from "../ui";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -400,6 +400,7 @@ function ResourceFormEditor({
                     <form.Field name={companion.name}>
                       {(companionFormField) => (
                         <FieldControl
+                          resourceId={resource.id}
                           field={field}
                           resources={resources}
                           registry={registry}
@@ -432,6 +433,7 @@ function ResourceFormEditor({
                     </form.Field>
                   ) : (
                     <FieldControl
+                      resourceId={resource.id}
                       field={field}
                       resources={resources}
                       registry={registry}
@@ -501,6 +503,7 @@ function ResourceFormEditor({
                           : undefined;
                         return (
                           <FieldControl
+                            resourceId={childResource.id}
                             key={field.name}
                             idPrefix={`${createCollection.name}-${row.key}-`}
                             field={field}
@@ -715,6 +718,7 @@ function FileFieldControl({
 }
 
 export function FieldControl({
+  resourceId = "",
   idPrefix = "",
   field,
   resources,
@@ -726,6 +730,7 @@ export function FieldControl({
   onChange,
 }: {
   idPrefix?: string;
+  resourceId?: string;
   field: FieldDefinition;
   resources: ResourceDefinition[];
   registry?: AppStructRegistry;
@@ -926,7 +931,7 @@ export function FieldControl({
         <select {...common}>
           <option value=""> {t("Select")} </option>
           {field.values?.map((item) => (
-            <option key={item}>{item}</option>
+            <option key={item} value={item}>{valueLabel(resourceId, field.name, item)}</option>
           ))}
         </select>
       ) : field.kind === "text" || field.kind === "json" ? (

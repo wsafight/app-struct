@@ -158,7 +158,7 @@ function PlanCard({
       </ul>
       {!active && (
         <button
-          className="button-primary"
+          className="primary-button"
           type="button"
           onClick={onCheckout}
           disabled={disabled}

@@ -16,6 +16,7 @@ import { useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "../navigation";
 import { useAuth } from "../auth/Auth";
 import { GlobalSearch } from "../components/GlobalSearch";
+import { AppearanceSettings } from "../components/AppearanceSettings";
 __AUDIT_RESOURCE_IMPORT__;
 import {
   errorMessage,
@@ -144,14 +145,14 @@ __DASHBOARD_LINK__            {pages.map((page) => (
             {visibleResources.length > 0 && (
               <details
                 className="nav-group"
-                open={resourceActive || pages.length === 0}
+                open={resourceActive || visibleResources.length <= 8 || pages.length === 0}
               >
                 <summary>{t("Data records")}</summary>
                 <div>
                   {visibleResources.map((resource) => (
                     <NavLink key={resource.name} to={`/${resource.slug}`}>
                       <Table2 size={17} aria-hidden />
-                      <span>{resource.label}</span>
+                      <span title={resource.label}>{resource.label}</span>
                     </NavLink>
                   ))}
                 </div>
@@ -220,8 +221,8 @@ __DASHBOARD_LINK__            {pages.map((page) => (
             {auth.user?.email.slice(0, 1).toUpperCase() || "A"}
           </span>
           <div className="account">
-            <span>{auth.user?.email}</span>
-            <span className="role-label">{auth.user?.roles.join(", ")}</span>
+            <span title={auth.user?.email}>{auth.user?.email}</span>
+            <span className="role-label">{auth.user?.roles.map((role) => t(role).replaceAll("_", " ")).join(", ")}</span>
           </div>
           <button
             type="button"
@@ -248,9 +249,7 @@ __DASHBOARD_LINK__            {pages.map((page) => (
             <strong>{section}</strong>
           </div>
           <GlobalSearch resources={visibleResources} />
-          {auth.user?.roles.length ? (
-            <span className="workspace-role">{auth.user.roles.join(", ")}</span>
-          ) : null}
+          <AppearanceSettings />
         </header>
         <Outlet />
       </div>

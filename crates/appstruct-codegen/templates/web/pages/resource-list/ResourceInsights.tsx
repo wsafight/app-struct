@@ -416,6 +416,8 @@ export function ResourceInsights({
                 >
                   <AggregateChart
                     type={chartType}
+                    resourceId={resource.id}
+                    groupBy={groupBy}
                     rows={chartRows}
                     metricLabel={metricLabel}
                     groupLabel={groupLabel}
