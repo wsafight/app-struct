@@ -49,7 +49,7 @@ jobs:
           cache-build: 'true'
       - run: cargo build --locked -p appstruct-cli
       - run: sha256sum target/debug/appstruct > target/debug/appstruct.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: appstruct-cli-linux-${{ github.sha }}
           path: |
@@ -67,8 +67,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
+          node: 'false'
           cache-build: 'true'
-      - run: pnpm install --frozen-lockfile
       - name: Validate GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck=''
       - run: cargo fmt --all -- --check
@@ -123,7 +123,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: appstruct-cli-linux-${{ github.sha }}
           path: target/debug
@@ -156,12 +156,13 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           rust: 'false'
+          playwright: 'true'
       - run: pnpm install --frozen-lockfile
       - run: pnpm run site:check
       - run: pnpm run site:build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm run site:test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: docs-diagnostics
@@ -180,10 +181,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: bash scripts/run-saas-product-browser-e2e.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: saas-product-browser-diagnostics
@@ -224,6 +227,7 @@ jobs:
         with:
           cache-build: 'true'
           cache-key: ${{ matrix.suite }}
+          playwright: ${{ matrix.suite == 'operations' || matrix.suite == 'm5-browser' || matrix.suite == 'm6-tenant' || matrix.suite == 'm6-audit' || matrix.suite == 'm6-saas' }}
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
       - run: pnpm install --frozen-lockfile
@@ -237,7 +241,7 @@ jobs:
           cargo test --locked -p appstruct-codegen --test auth_rate_limit --test data_lifecycle --test extension_journey --test import_batches --test form_rules --test relation_access
       - name: Run PostgreSQL suite
         run: bash "scripts/run-$E2E_SUITE-e2e.sh"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: postgres-${{ matrix.suite }}-diagnostics
@@ -271,11 +275,12 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-build: 'true'
+          playwright: 'true'
       - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: bash scripts/run-deployment-e2e.sh --docker
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: deployment-diagnostics
@@ -311,7 +316,7 @@ jobs:
           $version = ($metadata.packages | Where-Object { $_.name -eq 'appstruct-cli' }).version
           ./scripts/package-release.ps1 -Version $version -Binary 'target/x86_64-pc-windows-msvc/release/appstruct.exe' -OutputDir dist
           ./scripts/test-installer.ps1 -ArchiveDir dist -Version $version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: windows-installer-archives
@@ -364,7 +369,7 @@ jobs:
           cache-key: ${{ matrix.workload }}
       - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
       - run: bash "scripts/run-$BENCHMARK_WORKLOAD-benchmark.sh"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: benchmark-${{ matrix.workload }}

@@ -9,6 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const DEBOUNCE: Duration = Duration::from_millis(150);
+const IGNORED_DIRECTORIES: &[&str] = &["target", "node_modules", "dist", ".vite", ".git"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct ProjectChanges {
@@ -215,6 +216,14 @@ fn classify_path(project: &Path, path: &Path) -> ProjectChanges {
     let Ok(relative) = path.strip_prefix(project) else {
         return ProjectChanges::default();
     };
+    if relative.components().any(|component| {
+        component
+            .as_os_str()
+            .to_str()
+            .is_some_and(|name| IGNORED_DIRECTORIES.contains(&name))
+    }) {
+        return ProjectChanges::default();
+    }
     if relative.starts_with("spec") || relative.starts_with("modules") {
         return ProjectChanges {
             specification: true,
@@ -361,7 +370,13 @@ fn collect_files(directory: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
         let file_type = entry.file_type()?;
         let path = entry.path();
         if file_type.is_dir() {
-            collect_files(&path, files)?;
+            let ignored = entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| IGNORED_DIRECTORIES.contains(&name));
+            if !ignored {
+                collect_files(&path, files)?;
+            }
         } else if file_type.is_file() || file_type.is_symlink() {
             files.push(path);
         }

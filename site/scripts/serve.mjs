@@ -24,11 +24,17 @@ function stripBase(pathname) {
   return pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : null;
 }
 
+function isWithinDist(relative) {
+  const resolved = path.resolve(dist, relative);
+  return resolved === dist || resolved.startsWith(`${dist}${path.sep}`);
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://127.0.0.1:${port}`);
   const pathname = stripBase(decodeURIComponent(url.pathname));
   if (pathname === null) return void res.writeHead(404).end('Not found');
   const relative = pathname.replace(/^\//, '');
+  if (!isWithinDist(relative)) return void res.writeHead(404).end('Not found');
   const candidates = [path.join(dist, relative), path.join(dist, relative, 'index.html'), path.join(dist, `${relative.replace(/\/$/, '')}.html`)];
   for (const file of candidates) {
     try {

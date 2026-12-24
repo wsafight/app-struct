@@ -99,10 +99,13 @@ pub fn plan_with_options(ir: &AppIr, options: PlanOptions<'_>) -> Result<PlanOut
         Artifact::text("ir/app-ir.json", canonical_ir, ArtifactKind::CanonicalIr),
         impact::plan(ir),
     ];
+    let openapi_started = Instant::now();
+    let openapi_document = openapi::document_text(ir)?;
+    let openapi_document_elapsed = openapi_started.elapsed();
     let planned = std::thread::scope(|scope| {
         let database = scope.spawn(|| timed(|| database::plan(ir)));
-        let backend = scope.spawn(|| timed(|| backend::plan(ir)));
-        let openapi = scope.spawn(|| timed(|| openapi::plan(ir)));
+        let backend = scope.spawn(|| timed(|| backend::plan(ir, &openapi_document)));
+        let openapi = scope.spawn(|| timed(|| openapi::plan(&openapi_document)));
         let typescript = scope.spawn(|| timed(|| typescript::plan(ir)));
         let web = scope.spawn(|| timed(|| web::plan(ir)));
         let modules = scope.spawn(|| timed(|| module_artifact::plan(ir)));
@@ -113,11 +116,11 @@ pub fn plan_with_options(ir: &AppIr, options: PlanOptions<'_>) -> Result<PlanOut
         let (web_elapsed, web) = join_planner(web, "Web")?;
         let (modules_elapsed, modules) = join_planner(modules, "module")?;
         Ok::<_, CodegenError>((
-            [database?, backend?, openapi?, typescript, web, modules?],
+            [database?, backend?, openapi, typescript, web, modules?],
             PlannerTimings {
                 database: database_elapsed,
                 backend: backend_elapsed,
-                openapi: openapi_elapsed,
+                openapi: openapi_document_elapsed + openapi_elapsed,
                 typescript: typescript_elapsed,
                 web: web_elapsed,
                 modules: modules_elapsed,

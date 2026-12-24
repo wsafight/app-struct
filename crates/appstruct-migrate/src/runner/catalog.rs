@@ -306,7 +306,7 @@ fn compare_enum_check(
     let matching = checks.get(table).and_then(|definitions| {
         definitions
             .iter()
-            .find(|definition| definition.contains(column))
+            .find(|definition| enum_check_defines_column(definition, column))
     });
     let actual = matching.map(|definition| sql_literals(definition));
     if actual.as_ref() != Some(&expected) {
@@ -314,6 +314,20 @@ fn compare_enum_check(
             "enum check for `{table}.{column}` differs from the snapshot"
         ));
     }
+}
+
+fn enum_check_defines_column(definition: &str, column: &str) -> bool {
+    let quoted = column.replace('"', "\"\"");
+    [format!("{column} = ANY ("), format!("\"{quoted}\" = ANY (")]
+        .iter()
+        .any(|needle| {
+            definition.match_indices(needle).any(|(index, _)| {
+                definition[..index]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|character| !(character.is_alphanumeric() || character == '_'))
+            })
+        })
 }
 
 fn compare_foreign_keys(

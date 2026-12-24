@@ -80,7 +80,7 @@ jobs:
 
           echo "full=false" >> "$GITHUB_OUTPUT"
 
-          if [ "$FILES" = "ALL" ] || has_match '^(crates/|examples/|tests/|starters/|Cargo\.(toml|lock)|rust-toolchain\.toml|deny\.toml|scripts/|\.github/workflows/(ci|quality)\.yml|\.github/actions/)'; then
+          if [ "$FILES" = "ALL" ] || has_match '^(crates/|examples/|tests/|starters/|Cargo\.(toml|lock)|rust-toolchain\.toml|deny\.toml|scripts/|playwright\.config\.ts|\.github/workflows/[^/]+\.yml|\.github/actions/)'; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
           else
             echo "rust=false" >> "$GITHUB_OUTPUT"
@@ -92,13 +92,13 @@ jobs:
             echo "cargo_deps=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$FILES" = "ALL" ] || has_match '^(site/|docs/|README(\.zh-CN)?\.md|PRODUCT(\.en)?\.md|TECHNICAL_DESIGN(\.en)?\.md|package\.json|pnpm-(lock|workspace)\.yaml)'; then
+          if [ "$FILES" = "ALL" ] || has_match '^(site/|docs/|README(\.zh-CN)?\.md|PRODUCT(\.en)?\.md|TECHNICAL_DESIGN(\.en)?\.md|package\.json|pnpm-(lock|workspace)\.yaml|examples/business-extension-demo/README\.md|\.cursor/rules/appstruct\.mdc|\.claude/skills/appstruct/SKILL\.md|starters/b2b-crm-ticketing/spec/support\.yaml)'; then
             echo "docs=true" >> "$GITHUB_OUTPUT"
           else
             echo "docs=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$FILES" = "ALL" ] || has_match '^(crates/|starters/|examples/saas-demo/|docker/demo/|docker-compose\.demo\.yaml|Cargo\.(toml|lock)|rust-toolchain\.toml|scripts/(run|test)-template-build\.sh|\.github/(workflows/(ci|quality)\.yml|actions/))'; then
+          if [ "$FILES" = "ALL" ] || has_match '^(crates/|starters/|examples/saas-demo/|docker/demo/|docker-compose\.demo\.yaml|Cargo\.(toml|lock)|rust-toolchain\.toml|scripts/(run|test)-template-build\.sh|\.github/(workflows/[^/]+\.yml|actions/))'; then
             echo "templates=true" >> "$GITHUB_OUTPUT"
           else
             echo "templates=false" >> "$GITHUB_OUTPUT"

@@ -1,10 +1,10 @@
 # Repository quality gates
 
-The `CI` workflow runs on pull requests, pushes to `main`, every Monday at 02:23 UTC,
-and manual dispatches. Tagged releases reuse the same `quality.yml` workflow in full mode
-before building the five platform archives or creating a draft Release.
+The `CI` workflow runs on pull requests, pushes to `main`, and manual dispatches. Tagged releases
+reuse the same `quality.yml` workflow in full mode before building the five platform archives or
+creating a draft Release.
 
-| Gate | Pull request | Main, weekly, manual, release |
+| Gate | Pull request | Main, manual, release |
 | --- | --- | --- |
 | Rust format, Clippy, workspace tests, dependency policy and shell cleanup | Yes | Yes |
 | Generated minimal/dashboard/saas Web audit, format, lint, types, tests and build | All three | All three |

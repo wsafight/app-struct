@@ -325,17 +325,18 @@ fn write_artifacts(
 ) -> io::Result<usize> {
     let expected = ownership::expected_files(artifacts)?;
     ownership::validate_existing(root, &expected)?;
-    let changed = artifacts
-        .iter()
-        .filter(|artifact| {
-            !fs::read(root.join(&artifact.relative_path))
-                .is_ok_and(|content| content == artifact.content)
-        })
-        .count();
-    if expected
-        .iter()
-        .all(|(path, content)| fs::read(root.join(path)).is_ok_and(|actual| actual == *content))
-    {
+    let mut changed = 0;
+    let mut all_match = true;
+    for (path, content) in &expected {
+        if fs::read(root.join(path)).is_ok_and(|actual| actual == *content) {
+            continue;
+        }
+        all_match = false;
+        if path != Path::new(ownership::MANIFEST_NAME) {
+            changed += 1;
+        }
+    }
+    if all_match {
         return Ok(changed);
     }
     transaction.replace(&expected)?;

@@ -2,16 +2,15 @@ use crate::{Artifact, ArtifactKind, CodegenError, format_rust, generated_header}
 use appstruct_ir::AppIr;
 use serde_json::{Map, Value, json};
 
-pub(crate) fn plan(ir: &AppIr) -> Result<Vec<Artifact>, CodegenError> {
-    Ok(vec![Artifact::text(
+pub(crate) fn plan(document: &str) -> Vec<Artifact> {
+    vec![Artifact::text(
         "openapi/openapi.json",
-        document_text(ir)?,
+        document.to_owned(),
         ArtifactKind::OpenApi,
-    )])
+    )]
 }
 
-pub(crate) fn rust_source(ir: &AppIr) -> Result<String, CodegenError> {
-    let document = document_text(ir)?;
+pub(crate) fn rust_source(document: &str) -> Result<String, CodegenError> {
     format_rust(&format!(
         "{}pub const OPENAPI_JSON: &str = {:?};\n",
         generated_header("//"),
@@ -19,7 +18,7 @@ pub(crate) fn rust_source(ir: &AppIr) -> Result<String, CodegenError> {
     ))
 }
 
-fn document_text(ir: &AppIr) -> Result<String, CodegenError> {
+pub(crate) fn document_text(ir: &AppIr) -> Result<String, CodegenError> {
     let mut output = serde_json::to_string_pretty(&document(ir))?;
     output.push('\n');
     Ok(output)

@@ -16,7 +16,7 @@ pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
-开发服务器监听 `http://127.0.0.1:4321`。类型检查、Playwright 测试和链接检查都在本地运行。GitHub Actions 只构建静态站点并部署 GitHub Pages：
+开发服务器监听 `http://127.0.0.1:4321`。类型检查、Playwright 测试和链接检查也在 GitHub Actions 中运行，随后构建并部署 GitHub Pages：
 
 ```bash
 pnpm run check

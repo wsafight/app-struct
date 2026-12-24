@@ -1,9 +1,9 @@
 # 仓库质量门禁
 
-`CI` 工作流在 Pull Request、推送 `main`、每周一 UTC 02:23 和手动触发时运行。
+`CI` 工作流在 Pull Request、推送 `main` 和手动触发时运行。
 版本标签发布复用同一份 `quality.yml` 的完整模式；所有门禁通过后，才构建五个平台的归档并创建草稿 Release。
 
-| 门禁 | Pull Request | 主分支、每周、手动、发布 |
+| 门禁 | Pull Request | 主分支、手动、发布 |
 | --- | --- | --- |
 | Rust 格式、Clippy、workspace 测试、依赖策略与 Shell 清理回归 | 是 | 是 |
 | minimal/dashboard/saas 生成 Web 的依赖检查、格式、lint、类型、测试与构建 | 三套全部 | 三套全部 |

@@ -33,7 +33,9 @@ use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 use syn::LitStr;
 
-pub(crate) fn plan(ir: &AppIr) -> Result<Vec<Artifact>, CodegenError> {
+#[allow(clippy::too_many_lines)]
+pub(crate) fn plan(ir: &AppIr, openapi_document: &str) -> Result<Vec<Artifact>, CodegenError> {
+    let module_source = module_source(ir)?;
     let mut artifacts = vec![
         Artifact::text(
             "backend/Cargo.toml",
@@ -103,12 +105,12 @@ pub(crate) fn plan(ir: &AppIr) -> Result<Vec<Artifact>, CodegenError> {
         runtime::metrics_artifact()?,
         Artifact::text(
             "backend/src/entities/mod.rs",
-            module_source(ir)?,
+            module_source.clone(),
             ArtifactKind::RustSource,
         ),
         Artifact::text(
             "backend/src/api/mod.rs",
-            module_source(ir)?,
+            module_source,
             ArtifactKind::RustSource,
         ),
         Artifact::text(
@@ -118,7 +120,7 @@ pub(crate) fn plan(ir: &AppIr) -> Result<Vec<Artifact>, CodegenError> {
         ),
         Artifact::text(
             "backend/src/openapi.rs",
-            crate::openapi::rust_source(ir)?,
+            crate::openapi::rust_source(openapi_document)?,
             ArtifactKind::RustSource,
         ),
         Artifact::text(
@@ -350,8 +352,9 @@ pub(super) fn render(tokens: TokenStream) -> Result<String, CodegenError> {
     Ok(format!("{}{}", generated_header("//"), source))
 }
 
+#[allow(clippy::unnecessary_wraps)]
 fn rust_template(source: &str) -> Result<String, CodegenError> {
-    format_rust(&format!("{}{}", generated_header("//"), source))
+    Ok(format!("{}{}", generated_header("//"), source))
 }
 
 fn database_artifact() -> Result<Artifact, CodegenError> {

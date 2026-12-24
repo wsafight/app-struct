@@ -13,6 +13,13 @@ on:
       - 'PRODUCT.en.md'
       - 'TECHNICAL_DESIGN.md'
       - 'TECHNICAL_DESIGN.en.md'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'examples/business-extension-demo/README.md'
+      - '.cursor/rules/appstruct.mdc'
+      - '.claude/skills/appstruct/SKILL.md'
+      - 'starters/b2b-crm-ticketing/spec/support.yaml'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 

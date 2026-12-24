@@ -228,3 +228,42 @@ fn source_fingerprints_do_not_follow_directory_symlinks() {
     symlink(temporary.path(), temporary.path().join("modules/loop")).unwrap();
     assert!(SourceFingerprints::read(temporary.path()).is_ok());
 }
+
+#[test]
+fn source_fingerprints_ignore_build_and_dependency_directories() {
+    let temporary = tempfile::tempdir().unwrap();
+    fs::create_dir_all(temporary.path().join("app/backend/src")).unwrap();
+    fs::write(
+        temporary.path().join("app/backend/src/lib.rs"),
+        "pub fn value() {}\n",
+    )
+    .unwrap();
+    let first = SourceFingerprints::read(temporary.path()).unwrap();
+    fs::create_dir_all(temporary.path().join("app/backend/target/debug")).unwrap();
+    fs::write(
+        temporary.path().join("app/backend/target/debug/artifact"),
+        "build output",
+    )
+    .unwrap();
+    fs::create_dir_all(temporary.path().join("app/web/node_modules/pkg")).unwrap();
+    fs::write(
+        temporary.path().join("app/web/node_modules/pkg/index.js"),
+        "export {};\n",
+    )
+    .unwrap();
+    assert_eq!(first, SourceFingerprints::read(temporary.path()).unwrap());
+    assert_eq!(
+        classify_path(
+            temporary.path(),
+            &temporary.path().join("app/backend/target/debug/artifact")
+        ),
+        ProjectChanges::default()
+    );
+    assert_eq!(
+        classify_path(
+            temporary.path(),
+            &temporary.path().join("app/web/node_modules/pkg/index.js")
+        ),
+        ProjectChanges::default()
+    );
+}

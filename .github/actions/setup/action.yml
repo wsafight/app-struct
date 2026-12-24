@@ -13,6 +13,9 @@ inputs:
   cache-key:
     description: Disambiguating suffix for the build-artifact cache so jobs do not overwrite each other's target/ cache.
     default: ''
+  playwright:
+    description: Restore the cached Playwright browser bundle for jobs that install Chromium.
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -29,12 +32,22 @@ runs:
       with:
         node-version: 24
         cache: pnpm
+    - if: inputs.node == 'true' && inputs.playwright == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/Library/Caches/ms-playwright
+          ~/AppData/Local/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+        restore-keys: |
+          playwright-${{ runner.os }}-
     - name: Install pinned Rust toolchain
       if: inputs.rust == 'true'
       shell: bash
       run: rustup show active-toolchain
     - if: inputs.rust == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: |
           ~/.cargo/registry/index
@@ -44,7 +57,7 @@ runs:
         restore-keys: |
           cargo-dependencies-${{ runner.os }}-
     - if: inputs.rust == 'true' && inputs.cache-build == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: |
           target/debug/.fingerprint

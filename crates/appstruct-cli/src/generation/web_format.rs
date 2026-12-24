@@ -123,8 +123,18 @@ fn prepare_formatter(cache: &Path, artifacts: &[Artifact]) -> io::Result<Formatt
         )?;
         fs::write(ready, b"ready\n")?;
     }
-    let version =
-        crate::cache::command_identity(prettier_command(&directory).arg("--version"), "prettier")?;
+    let version_file = directory.join(".prettier-version");
+    let version = match fs::read_to_string(&version_file) {
+        Ok(version) if !version.trim().is_empty() => version.trim().to_owned(),
+        _ => {
+            let version = crate::cache::command_identity(
+                prettier_command(&directory).arg("--version"),
+                "prettier",
+            )?;
+            let _ = fs::write(&version_file, format!("{version}\n"));
+            version
+        }
+    };
     Ok(Formatter {
         directory,
         identity: format!("appstruct-web-format-v1\0{dependency_identity}\0{version}"),

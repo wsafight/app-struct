@@ -20,7 +20,7 @@ pnpm run dev
 ```
 
 The development server listens on `http://127.0.0.1:4321`. Type checks, Playwright tests, and
-link checks stay local. GitHub Actions only builds the static site and deploys GitHub Pages:
+link checks also run in GitHub Actions, which builds and deploys GitHub Pages:
 
 ```bash
 pnpm run check

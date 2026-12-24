@@ -354,6 +354,27 @@ fn compare_enum_check_accepts_matching_literals_and_rejects_drift() {
     );
 }
 
+#[test]
+fn compare_enum_check_does_not_match_a_column_name_prefix() {
+    let mut checks = BTreeMap::new();
+    checks.insert(
+        "notes".to_owned(),
+        vec![
+            "CHECK ((order_status = ANY (ARRAY['draft'::text, 'active'::text])))".to_owned(),
+            "CHECK ((status = ANY (ARRAY['new'::text, 'done'::text])))".to_owned(),
+        ],
+    );
+    let mut issues = Vec::new();
+    compare_enum_check(
+        "notes",
+        "status",
+        &["new".to_owned(), "done".to_owned()],
+        &checks,
+        &mut issues,
+    );
+    assert_eq!(issues, Vec::<String>::new(), "{issues:?}");
+}
+
 fn empty_schema() -> DatabaseSchema {
     DatabaseSchema {
         schema_version: crate::SCHEMA_VERSION,
